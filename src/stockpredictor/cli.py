@@ -120,6 +120,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     fc.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
     fc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "cv3")
+    bd = sub.add_parser(
+        "build-dataset",
+        help="Ensambla el dataset (empresa, fecha de decisión) de un horizonte (CV-5).",
+    )
+    bd.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    bd.add_argument("--horizon", type=int, required=True, help="N en días naturales (90, 365)")
+    bd.add_argument(
+        "--frequency", choices=["weekly", "monthly"], help="por defecto, horizons.yaml (ADR 0026)"
+    )
+    bd.add_argument("--universe", default="ibex35")
+    bd.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    bd.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
     rp = sub.add_parser(
         "refresh-prices",
         help="Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
@@ -455,6 +467,84 @@ def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build_dataset(args: argparse.Namespace) -> int:
+    import hashlib
+    import json
+    import shutil
+
+    import polars as pl
+    import yaml
+
+    from stockpredictor.dataset import assemble as asm
+    from stockpredictor.evaluation import preregistration
+    from stockpredictor.extraction.manifest import sha256_file
+    from stockpredictor.interim import prices as ip
+    from stockpredictor.transform import target
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    pre = preregistration.load_signed()
+    hz = yaml.safe_load((REPO_ROOT / "configs" / "horizons.yaml").read_text(encoding="utf8"))
+    if args.horizon not in hz["horizons_days"]:
+        log.error("horizonte %d no activo (horizons.yaml: %s)", args.horizon, hz["horizons_days"])
+        return 2
+    freq = args.frequency or hz["decision_date_sampling"][args.horizon]
+    inter = json.loads((args.interim_dir / ip.MANIFEST_FILE).read_text(encoding="utf8"))
+    prices = pl.read_parquet(args.interim_dir / ip.PRICES_FILE)
+    events = pl.read_parquet(args.interim_dir / ip.EVENTS_FILE)
+    for name in (ip.PRICES_FILE, ip.EVENTS_FILE):
+        if sha256_file(args.interim_dir / name) != inter["outputs"][name]["sha256"]:
+            log.error("%s no coincide con el manifiesto del interim", name)
+            return 2
+    intervals = membership.build_membership_intervals(
+        membership.load_events(args.universe), membership.load_code_map()
+    )
+    pfrom = membership.prices_from(args.universe)
+    min_el = int(pre["min_eligible_names_per_date"])
+    df = asm.assemble(
+        prices, intervals, pfrom, args.horizon, freq, min_el,
+        events=events, exit_events=target.load_exit_events(),
+    )  # fmt: skip
+    cfg = {
+        "horizon_days": args.horizon,
+        "frequency": freq,
+        "universe": args.universe,
+        "prices_from": pfrom.isoformat(),
+        "min_eligible_names_per_date": min_el,
+        "window_min_coverage": pre["window_min_coverage"],
+        "features": list(asm.FEATS),
+    }
+    cfg_files = {
+        n: sha256_file(REPO_ROOT / "configs" / n)
+        for n in ("features.yaml", "horizons.yaml", "preregistered.yaml", "target.yaml")
+    }
+    meta = {
+        "universe": args.universe,
+        "horizon_days": args.horizon,
+        "frequency": freq,
+        "is_test_data": False,
+        "interim_hash": inter["interim_hash"],
+        "prices_sha256": inter["outputs"][ip.PRICES_FILE]["sha256"],
+        "events_sha256": inter["outputs"][ip.EVENTS_FILE]["sha256"],
+        "config": cfg,
+        "config_sha256": cfg_files,
+        "config_hash": hashlib.sha256(
+            json.dumps([cfg, cfg_files], sort_keys=True).encode()
+        ).hexdigest()[:16],
+    }
+    by_year, _, md = asm.mask_report(df, {"horizonte": args.horizon, "frecuencia": freq, **cfg})
+    out = asm.write_dataset(df, args.out_dir / args.universe / f"h{args.horizon}", meta, md)
+    by_year.write_csv(out / "filas_por_anio.csv")
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv5_h{args.horizon}_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / asm.MANIFEST_FILE, run_dir / "run.json")
+    shutil.copy(out / "informe.md", run_dir / "informe.md")
+    log.info("dataset en %s; resumen en %s", out, run_dir)
+    print(md)
+    return 0
+
+
 def _cmd_refresh_prices(args: argparse.Namespace) -> int:
     import json
     import shutil
@@ -562,6 +652,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_refresh_prices(args)
     if args.command == "predict-baselines":
         return _cmd_predict_baselines(args)
+    if args.command == "build-dataset":
+        return _cmd_build_dataset(args)
     return 0
 
 

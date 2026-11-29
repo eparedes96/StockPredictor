@@ -47,6 +47,7 @@ Un archivo por decisión, `NNNN-slug.md`, con contexto, decisión, alternativas 
 | 0040 | Panel point-in-time y target único (CV-2) | Coordinador | CV-2 |
 | 0041 | Features técnicas, baselines y normalización (CV-3) | Coordinador | CV-3 |
 | 0042 | Folds walk-forward, purga y reserva global (CV-6) | Coordinador | CV-6 |
+| 0043 | Dataset y muestreo de fechas (CV-5) | Coordinador | CV-5 |
 | 0044 | Archivo de predicciones de los baselines (CV-4) | Coordinador | CV-4 |
 
 ## ADR prometidos por la planificación, aún sin escribir

@@ -1,4 +1,4 @@
-# Envoltorio fino (ADR 0015) del lanzamiento semanal del archivo de predicciones (CV-4, ADR 0043).
+# Envoltorio fino (ADR 0015) del lanzamiento semanal del archivo de predicciones (CV-4, ADR 0044).
 # Lanzar despues de las 18:00 (Madrid) con el repo en C:\dev\StockPredictor. Quien lo programa
 # (Task Scheduler u otro) es una decision abierta; este script no programa nada.
 # Uso: .\scripts\weekly_baselines.ps1 -BaseSnapshot 2026-11-26 [-Bolsamania 2026-11-28]

@@ -26,5 +26,5 @@ models/
 
 Cada predicción guarda `model_version` y `data_as_of`. Los baselines también se registran.
 
-## Baselines (CV-4, ADR 0043)
+## Baselines (CV-4, ADR 0044)
 Los baselines son reglas sin parámetros ajustados: `models/{universe_id}/h{N}/baselines/{model_id}/rule-<hash8>/metadata.json` (definición, `config_hash`, commit, `status: baseline`; sin `CHAMPION` ni binarios). La versión es el hash de la definición y no cambia mientras no cambie la definición; los datos van en cada predicción (`snapshot_id`, `data_hash`), no en el registro.

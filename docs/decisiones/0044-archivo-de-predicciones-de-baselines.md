@@ -1,4 +1,4 @@
-# ADR 0043: Archivo de predicciones de los baselines (CV-4) (2026-11-29)
+# ADR 0044: Archivo de predicciones de los baselines (CV-4) (2026-11-29)
 **Estado.** Aceptado por el coordinador (hilo CV-4); pendiente de revisión de Enrique. Es el "P7.4 mínimo" del ADR 0027.
 
 **Contexto.** Con MDE 0,116 a h90 y 0,256 a h365 (ADR 0037), ningún resultado del IBEX sobre datos históricos es concluyente. La única evidencia que puede acabar siéndolo es la **hacia delante**: predicciones archivadas antes de conocer el resultado. Cada semana sin archivo son predicciones que no existirán, así que se construye ya, antes que Ridge, con los baselines (reglas sin parámetros ajustados).

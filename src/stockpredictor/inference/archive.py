@@ -1,4 +1,4 @@
-"""Almacén añadir-solo de predicciones (CV-4, ADR 0043).
+"""Almacén añadir-solo de predicciones (CV-4, ADR 0044).
 
 Parquet particionado por fecha de decisión: ``<root>/decision_date=AAAA-MM-DD/part-*.parquet``.
 Nunca se reescribe un archivo existente. La primera predicción de una clave

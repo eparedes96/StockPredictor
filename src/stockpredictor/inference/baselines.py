@@ -1,4 +1,4 @@
-"""Predicciones de los baselines para una fecha de decisión (CV-4, ADR 0043).
+"""Predicciones de los baselines para una fecha de decisión (CV-4, ADR 0044).
 
 Un solo código para el archivo hacia delante y para reconstruir una fecha histórica: las features
 salen de ``features.technical`` y ``features.baselines`` (CV-3), la normalización de

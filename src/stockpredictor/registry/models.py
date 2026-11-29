@@ -1,4 +1,4 @@
-"""Registro mínimo de modelos para los baselines (CV-4, ADR 0043).
+"""Registro mínimo de modelos para los baselines (CV-4, ADR 0044).
 
 Un baseline es una **regla sin parámetros ajustados**: el registro deja constancia de su
 definición, no de un entrenamiento. Estructura (``models/README.md``)::

@@ -1,4 +1,4 @@
-"""Contrato ``predictions_archive`` (CV-4, ADR 0043): una fila por predicción archivada.
+"""Contrato ``predictions_archive`` (CV-4, ADR 0044): una fila por predicción archivada.
 
 Archivo añadir-solo de paper trading. Clave de unicidad: ``(decision_date, company_id,
 horizon_days, model_id, model_version)``. ``company_id`` es el de la empresa, o ``__market__`` en

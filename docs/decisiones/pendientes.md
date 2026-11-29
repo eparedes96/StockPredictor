@@ -23,5 +23,5 @@ Actualizado el 2026-11-26 (v3). Las cerradas están en los ADR 0004 a 0030.
 14. **Mercado Continuo:** cobertura de Bolsamanía fuera del IBEX y composición histórica (no verificado; Bolsamanía da 403 desde el cloud). Depende del MDE de P1-0.
 15. **Benchmark con dividendos:** BME calcula el IBEX 35 con dividendos; falta probar que la serie se descarga gratis.
 16. **Varias clases de acciones** (p. ej. Grifols): provisional la más líquida (mediana del valor negociado de 60 sesiones, point-in-time), la otra fuera del panel transversal. **Retenciones sobre dividendos:** sin decidir.
-17. **ITF:** tasas y fechas (España 0,2 % desde 2021-01-16 con capitalización > 1.000 M€; Francia 0,4 % desde 2025-04-01) vienen de la revisión crítica; verificar con fuente oficial.
+17. **ITF:** tasas y fechas (España 0,2 % desde 2021-01-16 con capitalización > 1.000 M€; Francia 0,4 % desde 2025-04-01) vienen de la revisión crítica; verificar con fuente oficial. CV-10 (2026-11-29): 0,2 %, umbral y fecha de 2021 confirmados solo en fuentes secundarias; falta el texto del BOE y la lista de la AEAT (ADR 0047).
 18. **Estimación de horas** de las tablas manuales (137 revisiones de BME, mapeo de códigos, `exit_events`) antes de empezar.

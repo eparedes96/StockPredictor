@@ -5,5 +5,6 @@ Registro de lo que **entrena, evalúa o consulta el test** (ADR 0015). Es eviden
 - `promotions_log.csv`: promociones y rollbacks de champion (asistidas; ver `docs/mlops.md`).
 - `trials_log.csv`: un hash de configuración por fila y (universo, horizonte); el presupuesto máximo es `max_config_hashes_per_horizon` (ADR 0038 y 0045). Repetir un hash no gasta; uno nuevo con el presupuesto agotado falla.
 - `cv8_<universo>_h<N>_<principal|ablación>_<hash>/`: un run de `train-eval` (CV-8) con `run.json` (hash de datos, commit, configuración, semillas, métricas), `informe.md` y `folds.csv`; `predictions.parquet` queda fuera de git.
+- `cv9_<universo>_h<N>_lightgbm_fixed_smoke_<hash>/`: la prueba de interfaz de LightGBM (CV-9, ADR 0046); mismo contenido que un run de CV-8, sin comparaciones confirmatorias ni challenger.
 
 Los resúmenes de ejecución de las etapas del pipeline (`fetch`, `transform`, `features`, `dataset`, `predict`, `monitor`, calidad) van en `runs/`, no aquí.

@@ -1,0 +1,15 @@
+{
+  "imputer": {
+    "medians": {
+      "dist_ma_200_rank": 0.0,
+      "dist_ma_50_rank": 0.0,
+      "momentum_12_1_rank": 0.0,
+      "ret_126d_rank": 0.0,
+      "ret_21d_rank": 0.0,
+      "ret_63d_rank": 0.0,
+      "vol_20_rank": 0.0,
+      "vol_60_rank": 0.0
+    }
+  },
+  "robust_z": false
+}

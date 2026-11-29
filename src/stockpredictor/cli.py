@@ -114,6 +114,12 @@ def build_parser() -> argparse.ArgumentParser:
     bip.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
     bip.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
     bip.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    fc = sub.add_parser(
+        "report-features-coverage",
+        help="Informe de cobertura de las features técnicas sobre el interim de precios (CV-3).",
+    )
+    fc.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    fc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "cv3")
     return parser
 
 
@@ -388,6 +394,35 @@ def _cmd_build_interim_prices(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
+    import json
+
+    import polars as pl
+    import yaml
+
+    from stockpredictor.evaluation import features_coverage as fcov
+    from stockpredictor.interim import prices as ip
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    manifest = json.loads((args.interim_dir / ip.MANIFEST_FILE).read_text(encoding="utf8"))
+    prices = pl.read_parquet(args.interim_dir / ip.PRICES_FILE)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    hz = yaml.safe_load((REPO_ROOT / "configs" / "horizons.yaml").read_text(encoding="utf8"))
+    freq = {int(h): f for h, f in hz["decision_date_sampling"].items()}
+    meta = {
+        "interim_hash": manifest["interim_hash"],
+        "prices_sha256": manifest["outputs"][ip.PRICES_FILE]["sha256"],
+        "window_min_coverage": fcov.technical.window_min_coverage(),
+    }
+    cov = fcov.compute(prices, intervals, membership.prices_from(), freq, meta)
+    fcov.write(cov, args.out_dir)
+    print(cov.usable)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -404,6 +439,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_extract_continuo(args)
     if args.command == "report-continuo":
         return _cmd_report_continuo(args)
+    if args.command == "report-features-coverage":
+        return _cmd_report_features_coverage(args)
     if args.command == "build-interim-prices":
         return _cmd_build_interim_prices(args)
     return 0

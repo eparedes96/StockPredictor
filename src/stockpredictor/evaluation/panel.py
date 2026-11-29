@@ -2,8 +2,8 @@
 
 El calendario, la pertenencia al índice y el target (``y``, ``y_med``, ``y_cs``) viven desde CV-2 en
 ``transform/panel.py`` y ``transform/target.py`` (ADR 0040); aquí quedan las tres señales de
-baseline (que CV-3 moverá a ``features/baselines.py``) y la función ``build_panel`` que las une al
-panel con la misma forma de siempre. Reglas (ADR 0005, 0026, 0029 y ``CLAUDE.md``):
+baseline (desde CV-3 definidas en ``features/baselines.py``) y la función ``build_panel`` que las
+une al panel con la misma forma de siempre. Reglas (ADR 0005, 0026, 0029 y ``CLAUDE.md``):
 
 * Las señales en ``t`` usan solo ``adj_close`` hasta el cierre de ``t`` (ventanas en sesiones).
 * Entrada al cierre de la sesión siguiente a ``t``; salida en la última sesión
@@ -20,18 +20,15 @@ from __future__ import annotations
 
 import polars as pl
 
+from stockpredictor.features import baselines, technical
+from stockpredictor.features.baselines import BASELINE_SIGNALS
 from stockpredictor.transform import target
 from stockpredictor.transform.panel import build_skeleton
 from stockpredictor.transform.target import compute_target
 
 _NO_EXITS = pl.DataFrame(schema={"company_id": pl.String, "exit_reason": pl.String})
 
-SIGNALS = ("momentum_12_1", "low_vol_60", "reversal_1m")
-MOM_SKIP = 21  # sesiones que se saltan (el "1" de 12-1)
-MOM_LOOKBACK = 252  # sesiones (el "12")
-REV_WINDOW = 21
-VOL_WINDOW = 60
-VOL_MIN_OBS = 48  # 0,80 * 60 (window_min_coverage de preregistered.yaml)
+SIGNALS = BASELINE_SIGNALS
 
 
 def clean_prices(prices: pl.DataFrame) -> pl.DataFrame:
@@ -45,26 +42,13 @@ def clean_prices(prices: pl.DataFrame) -> pl.DataFrame:
 
 
 def signal_table(prices: pl.DataFrame, sessions: pl.DataFrame) -> pl.DataFrame:
-    """Señales y log-precio por (empresa, sesión) sobre la rejilla completa empresa x sesión.
+    """Señales de baseline y log-precio por (empresa, sesión) sobre la rejilla empresa x sesión.
 
-    Un hueco de precio de una empresa deja nulas las señales que lo usan (no se rellena).
+    Desde CV-3 se derivan de ``features.technical`` (``features.baselines``); un hueco de precio
+    de una empresa deja nulas las señales que lo usan (no se rellena).
     """
-    companies = prices.select("company_id").unique().sort("company_id")
-    grid = companies.join(sessions, how="cross")
-    over = "company_id"
-    g = (
-        grid.join(prices, on=["company_id", "date"], how="left")
-        .sort("company_id", "si")
-        .with_columns(lp=pl.col("adj_close").log())
-        .with_columns(r1=pl.col("lp") - pl.col("lp").shift(1).over(over))
-    )
-    g = g.with_columns(
-        momentum_12_1=pl.col("lp").shift(MOM_SKIP).over(over)
-        - pl.col("lp").shift(MOM_LOOKBACK).over(over),
-        reversal_1m=-(pl.col("lp") - pl.col("lp").shift(REV_WINDOW).over(over)),
-        low_vol_60=-pl.col("r1").rolling_std(VOL_WINDOW, min_samples=VOL_MIN_OBS).over(over),
-    )
-    return g.select("company_id", "si", "date", "lp", *SIGNALS)
+    feats = technical.feature_table(prices, sessions, names=baselines.BASELINE_INPUTS)
+    return baselines.baseline_signals(feats)
 
 
 def build_panel(

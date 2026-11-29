@@ -1,0 +1,16 @@
+# ADR 0041: Features técnicas, baselines y normalización (CV-3) (2026-11-29)
+**Estado.** Aceptado por el coordinador (hilo CV-3); pendiente de revisión de Enrique.
+
+**Contexto.** El corte vertical (ADR 0037) usa solo precios. Las tres señales de baseline vivían en `evaluation/panel.py` con constantes propias; Ridge necesita ocho técnicas y una normalización sin fuga. La regla "un solo código" exige que entrenamiento, inferencia y baselines usen la misma definición.
+
+**Decisión.**
+- `features/technical.py` calcula ocho técnicas sobre `adj_close` hasta el cierre de `t`, con ventanas en sesiones sobre la rejilla completa empresa x sesión: `ret_21d`, `ret_63d`, `ret_126d` = `ln(P_t/P_{t-N})`; `momentum_12_1 = ln(P_{t-21}/P_{t-252})`; `vol_20`, `vol_60` = desviación típica muestral de retornos log diarios; `dist_ma_50`, `dist_ma_200` = `P_t / media(P, N sesiones) - 1`. Las definiciones y ventanas se leen de `configs/features.yaml` (`technical`), no se repiten en el código.
+- Cobertura de ventana: `window_min_coverage = 0,80` (preregistrado) se traduce a `ceil(0,80 x N)` observaciones válidas en `vol_*` y `dist_ma_*` (16, 48, 40, 160). Los retornos y el momentum son de dos puntos: exigen ambos precios. Un hueco de precio no se rellena: anula toda feature que lo use.
+- Las filas sin `adj_close` (`split_only`, `close_only`) tienen las ocho técnicas nulas por diseño (regla 4). Es una pérdida de datos declarada: en el IBEX supone el 9,1 % de las filas de miembros (`close_only` 15.349 y `split_only` 2.977 de 201.195) (informe `docs/informes/cv3/`). Calcularlas con `close_split_adjusted` o `close_raw` mezclaría retornos sin dividendos con retornos totales en la misma columna.
+- `features/baselines.py` deriva las tres señales de las técnicas (`momentum_12_1`, `reversal_1m = -ret_21d`, `low_vol_60 = -vol_60`); `evaluation/panel.py` las importa. No hay cálculo duplicado.
+- `transform/normalize.py`: `rank_normalize` (rango transversal por fecha en [-0,5, 0,5], sin estado, rango medio en empates, `n = 1` da 0) y `RobustZ` (winsorizing [1, 99] + z robusta con mediana y MAD, estado ajustado solo con train, serializable). `RobustZ` se define aquí y se usa en CV-8 como ablación. El universo sobre el que se rankea lo decide quien llama (filtrar por `in_universe` y elegibles antes).
+- Quedan fuera de la fase: beta 252 (necesita índice), RSI, MACD y volumen (Bolsamanía no trae volumen).
+
+**Alternativas.** `ln(P/MA)` en vez de `P/MA - 1` (equivalente tras rango, la forma lineal es la convención); rellenar huecos con el último precio (inventa retornos cero); calcular técnicas con cierre sin ajustar para `close_only` (sesgo de dividendos); `min_samples = N` (pierde demasiadas filas con los huecos reales de Yahoo).
+
+**Consecuencias.** Equivalencia con P1-0: las señales de baseline son idénticas bit a bit a las del código previo sobre los datos reales de Yahoo (2026-11-26) y `resumen.csv`, `n_eff.csv`, `rankic_mde.csv`, `cobertura_por_anio.csv` y `correlacion_targets.csv` se reproducen sin cambios. Las ocho técnicas están muy correlacionadas (retornos de ventanas solapadas, dos volatilidades): con N_eff = 62 a h90 es un problema de colinealidad; la tabla de correlaciones va en el informe de CV-11. Cambiar una ventana o la cobertura exige un ADR nuevo y cuenta como hash de configuración nuevo.

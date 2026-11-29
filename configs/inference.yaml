@@ -1,3 +1,11 @@
-frequency: null                 # propuesta P7: semanal; por definir
+frequency: weekly               # una fecha de decision por semana (ADR 0026); quien la lanza: decision abierta
 min_history: null
-freshness_thresholds: null      # se fijan antes de ver resultados
+# Archivo de predicciones de los baselines (CV-4, ADR 0042). Fijado antes de ver ningun resultado.
+freshness:
+  max_stale_weekdays: 3         # dias laborables entre la ultima sesion de los datos y as-of; mas = bloquea
+                                # (el minimo de miembros con precio en t sale de preregistered.index_coverage)
+archive:
+  predictions_dir: data/predictions   # Parquet anadir-solo particionado por decision_date (fuera de git)
+  models_dir: models                  # registro de modelos; los baselines van en h{N}/baselines/
+fetch:
+  min_interval_seconds: 2.0     # entre peticiones a Yahoo; 429 = parada y salida distinta de cero

@@ -13,7 +13,7 @@ stockpredictor/
 │   ├── markets/                 # Ficha por mercado: calendario, divisa, zona horaria, fuentes, estado, valuation_enabled
 │   ├── indices/                 # Extractor de composición por índice (fuente, formato)
 │   ├── horizons.yaml            # Horizontes activos (90, 365), h1500 descriptivo, muestreo de fechas
-│   ├── preregistered.yaml       # Cantidades pre-registradas con nombre propio (ADR 0020); provisional hasta firmar
+│   ├── preregistered.yaml       # Cantidades pre-registradas con nombre propio (ADR 0020); firmadas por el ADR 0038
 │   ├── data_sources.yaml        # Proveedores, límite de tasa, caché (sin robots.txt, ADR 0010)
 │   ├── features.yaml            # Ventanas, winsorizing, política de nulos por variable
 │   ├── target.yaml              # Target transversal y componente de mercado, price_for_returns, return_currency

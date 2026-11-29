@@ -244,8 +244,9 @@ def _cmd_report_bolsamania(args: argparse.Namespace) -> int:
         pl.col("company_id").is_in(slugs.filter(pl.col("purpose") == "gap_fill")["company_id"])
     )
     by_year = br.coverage_by_year_before_after(yprices, gap, last_year=as_of.year)
+    yevents = pl.read_parquet(ydir / "events.parquet").filter(pl.col("event_type") == "split")
     summary, steps = br.ratio_diagnostic(
-        bolsa.filter(pl.col("date") <= args.comparison_end), yprices
+        bolsa.filter(pl.col("date") <= args.comparison_end), yprices, yevents
     )
     cov.write_csv(sdir / "coverage.csv")
     by_year.write_csv(sdir / "member_coverage_by_year.csv")

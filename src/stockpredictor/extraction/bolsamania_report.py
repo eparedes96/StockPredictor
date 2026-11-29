@@ -22,6 +22,9 @@ from stockpredictor.extraction.yahoo_tickers import check_identity
 
 SOURCE_START = dt.date(2006, 11, 30)  # primera fecha con datos observada (Santander, Bankinter)
 STEP_TOL = 0.005  # |ln(cociente_t / cociente_t-1)| a partir del cual hay un escalón
+LARGE_STEP = 0.05  # escalón grande: más que un dividendo normal (split, ampliación)
+OHLC_TOL = 1e-4  # el cierre fuera de [mínimo, máximo] más de esto es inconsistencia de la fuente
+SPLIT_WINDOW_DAYS = 3  # un split declarado en Yahoo explica un escalón a ±3 días
 
 
 def coverage(
@@ -54,6 +57,13 @@ def coverage(
             pl.col("gap").max().alias("max_gap_days"),
             (pl.col("date").len() - pl.col("date").n_unique()).alias("n_duplicate_dates"),
             (pl.col("close_raw") <= 0).sum().alias("n_nonpositive_close"),
+            (
+                (pl.col("close_raw") > pl.col("high") * (1 + OHLC_TOL))
+                | (pl.col("close_raw") < pl.col("low") * (1 - OHLC_TOL))
+                | (pl.col("high") < pl.col("low"))
+            )
+            .sum()
+            .alias("n_ohlc_inconsistent"),
         )
     )
     win = {r["company_id"]: r for r in windows.iter_rows(named=True)}
@@ -80,7 +90,9 @@ def coverage(
         else:
             assert w_start is not None and w_end is not None
             v = check_identity(s["first_date"], s["last_date"], w_start, w_end)
-            verdict, detail = v.verdict, v.detail
+            verdict, detail = v.verdict, v.detail.replace("Yahoo", "Bolsamanía")
+            if s["n_gaps"]:
+                detail = f"{detail}; serie con {s['n_gaps']} huecos > {GAP_DAYS} días".lstrip("; ")
         rows.append(
             {
                 "company_id": j["company_id"],
@@ -94,6 +106,7 @@ def coverage(
                 "n_gaps": s.get("n_gaps"),
                 "max_gap_days": s.get("max_gap_days"),
                 "n_duplicate_dates": s.get("n_duplicate_dates"),
+                "n_ohlc_inconsistent": s.get("n_ohlc_inconsistent"),
                 "n_nonpositive_close": s.get("n_nonpositive_close"),
                 "verdict": verdict,
                 "detail": detail,
@@ -122,12 +135,17 @@ def coverage_by_year_before_after(
 
 
 def ratio_diagnostic(
-    bolsa: pl.DataFrame, yahoo: pl.DataFrame, *, tol: float = STEP_TOL
+    bolsa: pl.DataFrame,
+    yahoo: pl.DataFrame,
+    splits: pl.DataFrame | None = None,
+    *,
+    tol: float = STEP_TOL,
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Cociente ``close_raw / adj_close`` por fecha común y sus escalones, por empresa.
 
     Devuelve (resumen por empresa, lista de escalones). Un escalón es una fecha donde el log del
-    cociente cambia más de ``tol`` respecto de la sesión anterior común.
+    cociente cambia más de ``tol`` respecto de la sesión anterior común. ``splits`` (company_id,
+    date) son los splits que Yahoo declara: marcan los escalones explicados por un evento declarado.
     """
     y = yahoo.select("company_id", "date", "adj_close", "close_split_adjusted").filter(
         pl.col("adj_close") > 0
@@ -145,21 +163,32 @@ def ratio_diagnostic(
             pl.col("ratio_close").log().diff().over("company_id").alias("log_step_close"),
         )
     )
-    steps = (
-        j.filter(pl.col("log_step_adj").abs() > tol)
-        .select(
-            "company_id", "date", "close_raw", "adj_close", "close_split_adjusted",
-            "ratio_adj", "log_step_adj", "log_step_close",
-            pl.col("ratio_adj").shift(1).over("company_id").alias("ratio_adj_prev"),
-        )
-        .sort(["company_id", "date"])
-    )  # fmt: skip
-    steps = j.join(
-        steps.select("company_id", "date", "ratio_adj_prev"), on=["company_id", "date"], how="inner"
-    ).select(
+    j = j.with_columns(
+        pl.col("ratio_adj").shift(1).over("company_id").alias("ratio_adj_prev"),
+        pl.col("log_step_adj").shift(-1).over("company_id").alias("log_step_next"),
+    )
+    steps = j.filter(pl.col("log_step_adj").abs() > tol).select(
         "company_id", "date", "close_raw", "adj_close", "close_split_adjusted", "ratio_adj",
-        "ratio_adj_prev", "log_step_adj", "log_step_close",
+        "ratio_adj_prev", "log_step_adj", "log_step_close", "log_step_next",
     )  # fmt: skip
+    if splits is not None and splits.height:
+        window = dt.timedelta(days=SPLIT_WINDOW_DAYS)
+        by_company = {
+            c: list(d) for c, d in splits.group_by("company_id").agg(pl.col("date")).iter_rows()
+        }
+        declared = [
+            any(abs((d - sd).days) <= window.days for sd in by_company.get(c, []))
+            for c, d in steps.select("company_id", "date").iter_rows()
+        ]
+    else:
+        declared = [False] * steps.height
+    steps = steps.with_columns(
+        pl.Series("declared_split", declared, dtype=pl.Boolean),
+        (pl.col("log_step_adj").abs() > LARGE_STEP).alias("is_large"),
+        # Un escalón que se deshace la sesión siguiente es una anomalía de un solo día en una de
+        # las dos fuentes, no un evento corporativo.
+        ((pl.col("log_step_adj") + pl.col("log_step_next")).abs() < tol).alias("reverts_next"),
+    ).drop("log_step_next")
     summary = (
         j.group_by("company_id")
         .agg(
@@ -169,9 +198,25 @@ def ratio_diagnostic(
             pl.col("ratio_adj").first().alias("ratio_first"),
             pl.col("ratio_adj").last().alias("ratio_last"),
             (pl.col("log_step_adj").abs() > tol).sum().alias("n_steps"),
+            (pl.col("log_step_adj").abs() > LARGE_STEP).sum().alias("n_large_steps"),
             pl.col("log_step_adj").abs().max().alias("max_abs_log_step"),
             (pl.col("log_step_adj").abs() <= tol).mean().alias("share_days_constant"),
         )
+        .join(
+            steps.filter(pl.col("is_large") & pl.col("declared_split"))
+            .group_by("company_id")
+            .agg(pl.len().alias("n_large_with_declared_split")),
+            on="company_id",
+            how="left",
+        )
+        .join(
+            steps.filter(pl.col("is_large") & pl.col("reverts_next"))
+            .group_by("company_id")
+            .agg(pl.len().alias("n_large_one_day")),
+            on="company_id",
+            how="left",
+        )
+        .with_columns(pl.col("n_large_with_declared_split", "n_large_one_day").fill_null(0))
         .sort("company_id")
     )
     return summary, steps
@@ -239,15 +284,33 @@ def render_markdown(
             "Solo diagnóstico (P2 10a): cada escalón es un evento candidato (split, ampliación o "
             "dividendo), sin confirmar.",
             "",
+            f'Escalón grande = |Δln| > {LARGE_STEP:.0%}; "con split" = Yahoo declara un split a '
+            f"±{SPLIT_WINDOW_DAYS} días.",
+            "",
             "| Empresa | Fechas comunes | Cociente inicial | Cociente final | Escalones | "
-            "Máx. escalón (ln) | % días constantes |",
-            "|---|---|---|---|---|---|---|",
+            "Grandes | Con split | De un día | Máx. escalón (ln) | % días constantes |",
+            "|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in summary.iter_rows(named=True):
             lines.append(
                 f"| {r['company_id']} | {r['n_common_dates']} | {r['ratio_first']:.3f} | "
-                f"{r['ratio_last']:.3f} | {r['n_steps']} | {r['max_abs_log_step']:.3f} | "
+                f"{r['ratio_last']:.3f} | {r['n_steps']} | {r['n_large_steps']} | "
+                f"{r['n_large_with_declared_split']} | {r['n_large_one_day']} | "
+                f"{r['max_abs_log_step']:.3f} | "
                 f"{r['share_days_constant']:.1%} |"
+            )
+        large = steps.filter(pl.col("is_large")).sort(["company_id", "date"])
+        lines += ["", f"### Escalones grandes ({large.height})", ""]
+        lines += [
+            "| Empresa | Fecha | Cociente previo | Cociente | Δln | Split declarado | Se deshace |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for r in large.iter_rows(named=True):
+            lines.append(
+                f"| {r['company_id']} | {r['date']} | {r['ratio_adj_prev']:.3f} | "
+                f"{r['ratio_adj']:.3f} | {r['log_step_adj']:+.3f} | "
+                f"{'sí' if r['declared_split'] else 'no'} | "
+                f"{'sí' if r['reverts_next'] else 'no'} |"
             )
     return "\n".join(lines) + "\n"
 

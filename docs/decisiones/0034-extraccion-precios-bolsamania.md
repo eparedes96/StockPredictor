@@ -15,6 +15,8 @@
 
 **Alternativas.** Pedir años enteros (se trunca a 85 filas sin avisar); ajustar el precio de Bolsamanía con Yahoo (mezcla fuentes y oculta eventos); inferir slugs por nombre automáticamente (no determinista).
 
+**Resultado de la descarga (2026-11-28, equipo de Enrique).** 537 tramos (273 de las empresas sin Yahoo, 264 de comparación), todos HTTP 200, sin reintentos ni paradas. 11 de las 33 empresas recuperadas; 13 con la ventana anterior al 2006-11-30; 9 sin slug o sin datos. Cuota de miembros con precio a 30 de junio: 2007 60 % a 80 %, 2010 74 % a 91 %, 2016 86 % a 97 %. Detalle y límites en `docs/limitaciones.md`.
+
 **Consecuencias.**
 - 1993-1999 sigue sin precios para todos los miembros, y 2000-2006-11 sin precios para las 33 empresas sin Yahoo. El sesgo de supervivencia en esos años no baja con este incremento.
 - Las empresas recuperadas son `close_only`: sin `adj_close`, el target de P5 usa precio sin dividendos y el detector de escalones no puede aplicarse (P2 46a, ADR 0006).

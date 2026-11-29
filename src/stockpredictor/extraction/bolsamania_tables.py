@@ -58,9 +58,16 @@ def build_tables(raw_dir: Path, snapshot_id: str) -> dict[str, object]:
             )
         )
     cols = list(OUT_SCHEMA)
-    out = (pl.concat(frames).select(cols) if frames else pl.DataFrame(schema=OUT_SCHEMA)).sort(
-        ["company_id", "slug", "date"]
-    )
+    out = pl.concat(frames).select(cols) if frames else pl.DataFrame(schema=OUT_SCHEMA)
+    # La web repite alguna fila idéntica dentro de una misma respuesta (Bankia 2017-06-02,
+    # MásMóvil 2018-12-12). Se eliminan las copias exactas; dos filas con la misma fecha y valores
+    # distintos son un error de la fuente que no se resuelve en silencio.
+    deduped = out.unique(maintain_order=True)
+    keys = ["company_id", "slug", "date"]
+    if deduped.select(pl.struct(keys).is_duplicated().any()).item():
+        raise IntegrityError("fechas duplicadas con valores distintos en la misma empresa y slug")
+    n_duplicates_removed = out.height - deduped.height
+    out = deduped.sort(keys)
     out.write_parquet(sdir / PRICES_FILE)
     info: dict[str, object] = {
         "snapshot_id": snapshot_id,
@@ -70,6 +77,7 @@ def build_tables(raw_dir: Path, snapshot_id: str) -> dict[str, object]:
             "rows": out.height,
             "sha256": sha256_file(sdir / PRICES_FILE),
         },
+        "duplicate_rows_removed": n_duplicates_removed,
         "derived": "regenerable desde html/*.html.gz; no es fuente de verdad",
     }
     (sdir / TABLES_MANIFEST).write_text(json.dumps(info, indent=2), encoding="utf8")

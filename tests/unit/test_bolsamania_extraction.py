@@ -354,3 +354,45 @@ def test_cobertura_antes_y_despues_suma_empresas():
         pl.col("year") == 2012
     )
     assert out["n_priced_after"][0] == out["n_priced_before"][0] + 1
+
+
+def test_diagnostico_marca_el_escalon_con_split_declarado():
+    days = [D(2007, 7, d) for d in (19, 20, 23, 24)]
+    bolsa = pl.DataFrame(
+        {
+            "company_id": ["c"] * 4,
+            "slug": ["S"] * 4,
+            "date": days,
+            "close_raw": [66.05, 64.05, 13.04, 12.9],
+        }
+    )
+    yahoo = pl.DataFrame(
+        {
+            "company_id": ["c"] * 4,
+            "date": days,
+            "adj_close": [13.21, 12.81, 5.216, 5.16],  # el cociente salta de 5 a 2,5
+            "close_split_adjusted": [13.21, 12.81, 5.216, 5.16],
+        }
+    )
+    splits = pl.DataFrame({"company_id": ["c"], "date": [D(2007, 7, 23)]})
+    summary, steps = br.ratio_diagnostic(bolsa, yahoo, splits)
+    assert steps["declared_split"].to_list() == [True] and steps["is_large"].to_list() == [True]
+    assert summary["n_large_with_declared_split"][0] == 1
+    _, steps_sin = br.ratio_diagnostic(bolsa, yahoo)
+    assert steps_sin["declared_split"].to_list() == [False]
+
+
+def test_tabla_elimina_copias_exactas_y_rechaza_valores_distintos(tmp_path):
+    dup = OK.decode().replace(
+        "</tbody>", OK.decode().split("<tbody>")[1].split("</tr>")[1] + "</tr></tbody>", 1
+    )
+    assert dup.count("17-jul-07") == 2
+    client, _, _ = make_client([res(200, dup.encode())], min_interval=0.0)
+    bm.download_snapshot([job()], tmp_path, "t8", client)
+    info = build_tables(tmp_path, "t8")
+    assert info["duplicate_rows_removed"] == 1 and info["prices"]["rows"] == 12
+    bad = dup.replace("66,750€", "66,751€", 1)  # misma fecha, valor distinto
+    client2, _, _ = make_client([res(200, bad.encode())], min_interval=0.0)
+    bm.download_snapshot([job()], tmp_path, "t9", client2)
+    with pytest.raises(IntegrityError):
+        build_tables(tmp_path, "t9")

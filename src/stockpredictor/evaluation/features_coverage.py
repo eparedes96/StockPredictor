@@ -49,14 +49,7 @@ def compute(
     """``prices``: tabla ``prices_daily`` del interim (con ``price_quality``)."""
     px = prices.filter(pl.col("date") >= prices_from)
     quality = px.select("company_id", "date", "price_quality")
-    adj = px.select(
-        "company_id",
-        "date",
-        pl.when(pl.col("adj_close") > 0)
-        .then(pl.col("adj_close"))
-        .otherwise(None)
-        .alias("adj_close"),
-    )
+    adj = technical.adj_close_table(px)
     ptab = target.price_table(px)
     sessions = sessions_table(ptab)
     feats = technical.feature_table(adj, sessions)

@@ -1,0 +1,23 @@
+# Hiperparametros FIJOS de la prueba de interfaz de LightGBM (CV-9, ADR 0046).
+# Sin tuning y sin parada temprana: ninguna cifra de validacion decide nada aqui.
+# Cambiar un valor es un hash de configuracion nuevo y gasta presupuesto de trials.
+candidate_id: lightgbm_fixed_smoke
+role: interface_smoke_test              # no es candidato ni se compara de forma confirmatoria
+target: y_cs
+features: rank                          # las 8 *_rank; los nulos quedan como NaN (LightGBM los trata)
+params:
+  objective: regression
+  n_estimators: 100
+  learning_rate: 0.05
+  num_leaves: 7
+  max_depth: 3
+  min_child_samples: 200
+  subsample: 0.7
+  subsample_freq: 1
+  colsample_bytree: 0.7
+  reg_lambda: 10.0
+  random_state: 20261129
+  n_jobs: 1
+  deterministic: true
+  force_col_wise: true
+  verbosity: -1

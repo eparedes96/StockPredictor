@@ -60,4 +60,5 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 - **Mercados (P8):** pertenencia múltiple, cobertura de índices, evaluación de F2, retención.
 - **Abiertos sin decidir:** varias clases de acciones (decisión provisional de la más líquida, ver `convenciones.md`), retenciones sobre dividendos, horas y fechas de los go/no-go.
 | 0045 | Ridge walk-forward, baselines y registro de runs (CV-8) | Coordinador | CV-8 |
+| 0046 | LightGBM como prueba de interfaz, hiperparámetros fijos (CV-9) | Coordinador | CV-9 |
 | 0047 | Backtest con costes y liquidez (CV-10) | Coordinador | CV-10 |

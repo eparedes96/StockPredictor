@@ -142,6 +142,12 @@ def build_parser() -> argparse.ArgumentParser:
     te.add_argument(
         "--ablation", choices=["robust_z", "no_close_only"], help="ablación pre-registrada"
     )
+    te.add_argument(
+        "--candidate",
+        choices=["ridge_rank_8f", "lightgbm_fixed_smoke"],
+        default="ridge_rank_8f",
+        help="lightgbm_fixed_smoke: prueba de interfaz de CV-9 (hiperparámetros fijos)",
+    )
     te.add_argument("--universe", default="ibex35")
     te.add_argument("--permutations", type=int, default=1000)
     te.add_argument("--bootstrap", type=int, default=2000)
@@ -594,8 +600,8 @@ def _cmd_train_eval(args: argparse.Namespace) -> int:
     try:
         out = tr.run_train_eval(
             ds_dir, args.interim_dir, args.experiments_dir, args.models_dir, args.horizon,
-            ablation=args.ablation, universe=args.universe, n_perm=args.permutations,
-            n_boot=args.bootstrap, register=not args.no_register,
+            ablation=args.ablation, candidate_id=args.candidate, universe=args.universe,
+            n_perm=args.permutations, n_boot=args.bootstrap, register=not args.no_register,
         )  # fmt: skip
     except (tr.TrialBudgetExceeded, tr.InputMismatch) as e:
         log.error("%s", e)

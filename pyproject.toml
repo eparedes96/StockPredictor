@@ -10,7 +10,17 @@ readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "AGPL-3.0-or-later"
 # Núcleo ligero: lo mínimo para extraer, transformar, entrenar e inferir por terminal.
-dependencies = ["polars", "pyarrow", "duckdb", "scikit-learn", "lightgbm", "pyyaml", "requests"]
+# tzdata: Windows no trae base de zonas horarias y zoneinfo (p. ej. Europe/Madrid) falla sin ella.
+dependencies = [
+    "polars",
+    "pyarrow",
+    "duckdb",
+    "scikit-learn",
+    "lightgbm",
+    "pyyaml",
+    "requests",
+    "tzdata; sys_platform == 'win32'",
+]
 
 [project.scripts]
 stockpredictor = "stockpredictor.cli:main"

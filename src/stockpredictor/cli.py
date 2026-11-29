@@ -8,6 +8,7 @@ import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from stockpredictor import __version__
 
@@ -83,6 +84,25 @@ def build_parser() -> argparse.ArgumentParser:
     p10.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "p1_0")
     p10.add_argument("--permutations", type=int, default=1000)
     p10.add_argument("--seed", type=int, default=20261126)
+    exc = sub.add_parser(
+        "extract-prices-continuo",
+        help="Descarga de Yahoo los precios de los nombres del Mercado Continuo que no están en "
+        "el historial del IBEX (data/reference/continuo_tickers.csv) y construye las tablas.",
+    )
+    exc.add_argument("--snapshot", required=True)
+    exc.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    exc.add_argument("--min-interval", type=float, default=2.0)
+    exc.add_argument("--max-retries", type=int, default=4)
+    rc = sub.add_parser(
+        "report-continuo",
+        help="Informe de ganancia de potencia al ampliar el IBEX al Mercado Continuo (ADR 0036).",
+    )
+    rc.add_argument("--ibex-snapshot", required=True)
+    rc.add_argument("--continuo-snapshot", required=True)
+    rc.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    rc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "continuo")
+    rc.add_argument("--permutations", type=int, default=1000)
+    rc.add_argument("--seed", type=int, default=20261126)
     return parser
 
 
@@ -287,6 +307,56 @@ def _cmd_report_p1_0(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_extract_continuo(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from stockpredictor.extraction import yahoo, yahoo_tables
+
+    sdir = yahoo.snapshot_dir(args.raw_dir, args.snapshot)
+    _setup_logging(sdir / "run.log")
+    table = pl.read_csv(REPO_ROOT / "data" / "reference" / "continuo_tickers.csv").filter(
+        ~pl.col("in_ibex_history")
+    )
+    targets = [
+        yahoo.Target(ticker=t, company_id=c)
+        for t, c in zip(table["yahoo_ticker"], table["company_id"], strict=True)
+    ]
+    client = yahoo.YahooClient(
+        settings=yahoo.YahooSettings(min_interval=args.min_interval, max_retries=args.max_retries)
+    )
+    try:
+        summary = yahoo.download_snapshot(targets, args.raw_dir, args.snapshot, client)
+    except yahoo.RunAborted as exc:
+        logging.getLogger("stockpredictor.cli").error("%s", exc)
+        return 2
+    yahoo_tables.build_tables(args.raw_dir, args.snapshot)
+    print(summary)
+    return 0 if summary.failed == 0 else 1
+
+
+def _cmd_report_continuo(args: argparse.Namespace) -> int:
+    from stockpredictor.evaluation import continuo, p1_0
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    prices, shas = continuo.load_combined_prices(
+        args.raw_dir, [args.ibex_snapshot, args.continuo_snapshot]
+    )
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    params = p1_0.Params.from_configs(n_perm=args.permutations, seed=args.seed)
+    meta: dict[str, Any] = {
+        "snapshots": shas,
+        "prices_from": membership.prices_from().isoformat(),
+        "data_end": str(prices["date"].max()),
+        "commit": p1_0._git_commit(),
+    }
+    results = continuo.run_scenarios(prices, intervals, membership.prices_from(), params, meta)
+    continuo.write(results, meta, args.out_dir)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -299,6 +369,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_bolsamania(args)
     if args.command == "report-p1-0":
         return _cmd_report_p1_0(args)
+    if args.command == "extract-prices-continuo":
+        return _cmd_extract_continuo(args)
+    if args.command == "report-continuo":
+        return _cmd_report_continuo(args)
     return 0
 
 

@@ -40,6 +40,7 @@ Un archivo por decisión, `NNNN-slug.md`, con contexto, decisión, alternativas 
 | 0033 | Extracción de precios diarios de Yahoo a `data/raw` | Coordinador | P1-0 incremento 2 |
 | 0034 | Definiciones operativas de P1-0 (potencia solo con precios) | Hilo de desarrollo | P1-0 incremento 3 |
 | 0035 | Extracción de precios de Bolsamanía (Close real) como complemento de Yahoo | Coordinador | P1-0 incremento 2b |
+| 0036 | Medir la potencia al ampliar el IBEX al Mercado Continuo | Coordinador | Hilo Mercado Continuo |
 
 ## ADR prometidos por la planificación, aún sin escribir
 Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y antes de implementar lo que afectan.

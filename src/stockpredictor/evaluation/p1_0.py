@@ -119,6 +119,7 @@ def run(
     prices_from: dt.date,
     params: Params,
     meta: dict[str, object] | None = None,
+    eligible: pl.DataFrame | None = None,
 ) -> Results:
     clean = pn.clean_prices(prices.filter(pl.col("date") >= prices_from))
     sessions = pn.sessions_table(clean)
@@ -134,7 +135,7 @@ def run(
         (h, params.descriptive_frequency, True) for h in params.descriptive_horizons
     ]
     for h, freq, descriptive in all_h:
-        panel = pn.build_panel(signals, sessions, intervals, h, freq)
+        panel = pn.build_panel(signals, sessions, intervals, h, freq, eligible)
         dec = _decisions(panel)
         elig = dec.filter(pl.col("n_valid") >= params.min_names)
         cov_rows.append(_coverage_by_year(panel).with_columns(pl.lit(h).alias("horizon")))

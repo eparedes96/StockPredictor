@@ -232,6 +232,14 @@ def render_report(res: dict[str, Any], meta: dict[str, Any], costs: bt.CostSpec)
         "Sharpe que excluya el cero en una de estas celdas no es un contraste. Es descriptivo.",
         "- Los costes son supuestos; el ITF real depende de la lista anual de la AEAT.",
         "",
+        "## Pregunta abierta para CV-11",
+        "",
+        "El Sharpe del tercil alto largo del Ridge (0,60) frente al del largo-corto (0,08) indica "
+        "que la ventaja del largo es casi toda exposición (beta o inclinación a baja volatilidad, "
+        "que por sí sola da 0,53), no selección. CV-11 debería descomponerla frente a la "
+        "equiponderada y a la baja volatilidad (regresión de los retornos de la cartera sobre "
+        "ambas, con intervalo) antes de leer nada de estas cifras como contenido de la señal.",
+        "",
     ]
     return "\n".join(out)
 

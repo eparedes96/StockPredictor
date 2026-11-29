@@ -2,7 +2,7 @@
 
 **Etiquetas obligatorias: con sesgo de supervivencia; costes y liquidez = supuesto; no concluyente por diseño (MDE de P1-0 > 0,05).** Investigación cuantitativa, no es una recomendación de inversión.
 
-Run de origen (CV-8): `cv8_ibex35_h90_main_cbf2ad54e8e16242`; dataset `7b01f60ebc6048dd`; configuración `92192c0803e97721`; commit `b7b3861b025b19b43607484fb2e011db0218484b`. Test final: **no abierto**.
+Run de origen (CV-8): `cv8_ibex35_h90_main_cbf2ad54e8e16242`; dataset `7b01f60ebc6048dd`; configuración `92192c0803e97721`; commit `eff2c044607a8ff6d7eaaa3f28cd148ba31c0b6c`. Test final: **no abierto**.
 
 ## Qué mide y qué no
 
@@ -103,3 +103,7 @@ Exceso anual neto sobre la equiponderada (epoch, coste medio): tercil alto, solo
 - El sesgo de supervivencia residual y la exclusión de nombres sin etiqueta inflan el resultado; ningún coste lo corrige.
 - Se muestran 4 señales × 6 carteras × 6 escenarios de coste sin corrección por multiplicidad y con retornos mensuales autocorrelados por la señal; un intervalo del Sharpe que excluya el cero en una de estas celdas no es un contraste. Es descriptivo.
 - Los costes son supuestos; el ITF real depende de la lista anual de la AEAT.
+
+## Pregunta abierta para CV-11
+
+El Sharpe del tercil alto largo del Ridge (0,60) frente al del largo-corto (0,08) indica que la ventaja del largo es casi toda exposición (beta o inclinación a baja volatilidad, que por sí sola da 0,53), no selección. CV-11 debería descomponerla frente a la equiponderada y a la baja volatilidad (regresión de los retornos de la cartera sobre ambas, con intervalo) antes de leer nada de estas cifras como contenido de la señal.

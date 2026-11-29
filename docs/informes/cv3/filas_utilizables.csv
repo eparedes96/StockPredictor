@@ -1,0 +1,3 @@
+horizon_days,frequency,decision_dates,member_rows,with_target,with_8_features,usable,usable_pct_of_member_rows,first_usable_date
+90,weekly,1390,48572,40214,35546,35546,73.18,2000-12-22
+365,monthly,310,10830,8832,7856,7856,72.54,2000-12-29

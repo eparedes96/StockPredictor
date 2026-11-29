@@ -14,7 +14,7 @@ backtest:
 costs:                          # ADR 0028; todos etiquetados "supuesto"
   base: costs_of_each_epoch
   extra_scenario: costs_of_today_on_all_history
-  scenarios: null               # tres escenarios, por definir
+  scenarios: see preregistered.yaml (vertical_cut.costs, ADR 0038)
   spain_itf: {rate: 0.002, from: "2021-01-16", min_market_cap_eur: 1000000000}   # verificar con fuente oficial
   france_itf: {rate: 0.004, from: "2025-04-01"}                                   # verificar con fuente oficial
   liquidity_in_local_currency: true

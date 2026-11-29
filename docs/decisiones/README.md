@@ -42,6 +42,7 @@ Un archivo por decisión, `NNNN-slug.md`, con contexto, decisión, alternativas 
 | 0035 | Extracción de precios de Bolsamanía (Close real) como complemento de Yahoo | Coordinador | P1-0 incremento 2b |
 | 0036 | Medir la potencia al ampliar el IBEX al Mercado Continuo | Coordinador | Hilo Mercado Continuo |
 | 0037 | Go/no-go 1: pasar al corte vertical con potencia no concluyente | Coordinador (delegado) | Cierre de P1-0 |
+| 0038 | Pre-registro de las cantidades del corte vertical | Coordinador (delegado) | CV-0 |
 | 0039 | Contrato e interim de precios (CV-1) | Coordinador | CV-1 |
 
 ## ADR prometidos por la planificación, aún sin escribir

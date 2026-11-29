@@ -1,6 +1,9 @@
-"""Panel de decisión de P1-0: señales transversales simples y target ``y_cs`` solo con precios.
+"""Panel de decisión de P1-0: señales transversales simples sobre el panel de ``transform/``.
 
-Reglas que aplica (ver ADR 0005, 0026, 0029 y ``CLAUDE.md``):
+El calendario, la pertenencia al índice y el target (``y``, ``y_med``, ``y_cs``) viven desde CV-2 en
+``transform/panel.py`` y ``transform/target.py`` (ADR 0040); aquí quedan las tres señales de
+baseline (que CV-3 moverá a ``features/baselines.py``) y la función ``build_panel`` que las une al
+panel con la misma forma de siempre. Reglas (ADR 0005, 0026, 0029 y ``CLAUDE.md``):
 
 * Las señales en ``t`` usan solo ``adj_close`` hasta el cierre de ``t`` (ventanas en sesiones).
 * Entrada al cierre de la sesión siguiente a ``t``; salida en la última sesión
@@ -15,8 +18,13 @@ Solo polars y numpy; sin pandas.
 
 from __future__ import annotations
 
-import numpy as np
 import polars as pl
+
+from stockpredictor.transform import target
+from stockpredictor.transform.panel import build_skeleton
+from stockpredictor.transform.target import compute_target
+
+_NO_EXITS = pl.DataFrame(schema={"company_id": pl.String, "exit_reason": pl.String})
 
 SIGNALS = ("momentum_12_1", "low_vol_60", "reversal_1m")
 MOM_SKIP = 21  # sesiones que se saltan (el "1" de 12-1)
@@ -24,7 +32,6 @@ MOM_LOOKBACK = 252  # sesiones (el "12")
 REV_WINDOW = 21
 VOL_WINDOW = 60
 VOL_MIN_OBS = 48  # 0,80 * 60 (window_min_coverage de preregistered.yaml)
-FREQUENCIES = {"weekly", "monthly"}
 
 
 def clean_prices(prices: pl.DataFrame) -> pl.DataFrame:
@@ -35,17 +42,6 @@ def clean_prices(prices: pl.DataFrame) -> pl.DataFrame:
     if out.select(pl.struct("company_id", "date").is_duplicated().any()).item():
         raise ValueError("precios duplicados por (company_id, date)")
     return out
-
-
-def sessions_table(prices: pl.DataFrame) -> pl.DataFrame:
-    """Calendario de sesiones: fechas con precio de al menos una empresa. ``si`` es su índice."""
-    return (
-        prices.select("date")
-        .unique()
-        .sort("date")
-        .with_row_index("si")
-        .with_columns(pl.col("si").cast(pl.Int64))
-    )
 
 
 def signal_table(prices: pl.DataFrame, sessions: pl.DataFrame) -> pl.DataFrame:
@@ -71,47 +67,6 @@ def signal_table(prices: pl.DataFrame, sessions: pl.DataFrame) -> pl.DataFrame:
     return g.select("company_id", "si", "date", "lp", *SIGNALS)
 
 
-def horizon_calendar(sessions: pl.DataFrame, horizon_days: int) -> pl.DataFrame:
-    """Por sesión ``t``: sesión de entrada (t+1) y de salida (última <= entrada + N días)."""
-    days = sessions["date"].cast(pl.Int32).to_numpy()
-    dates = sessions["date"].to_numpy()
-    n = len(days)
-    if n < 2:
-        raise ValueError("hacen falta al menos dos sesiones")
-    si = np.arange(n - 1)
-    target = days[1:] + horizon_days
-    mature = target <= days[-1]
-    exit_si = np.searchsorted(days, target, side="right") - 1
-    si, exit_si = si[mature], exit_si[mature]
-    return pl.DataFrame(
-        {
-            "si": si,
-            "entry_si": si + 1,
-            "exit_si": exit_si,
-            "entry_date": dates[si + 1],
-            "label_end_date": dates[exit_si],
-        },
-        schema_overrides={"si": pl.Int64, "entry_si": pl.Int64, "exit_si": pl.Int64},
-    )
-
-
-def decision_dates(sessions: pl.DataFrame, frequency: str) -> pl.DataFrame:
-    """Última sesión de cada semana ISO (``weekly``) o de cada mes (``monthly``)."""
-    if frequency not in FREQUENCIES:
-        raise ValueError(f"frecuencia desconocida: {frequency}")
-    if frequency == "weekly":
-        keys = [pl.col("date").dt.iso_year().alias("k1"), pl.col("date").dt.week().alias("k2")]
-    else:
-        keys = [pl.col("date").dt.year().alias("k1"), pl.col("date").dt.month().alias("k2")]
-    return (
-        sessions.with_columns(keys)
-        .group_by("k1", "k2")
-        .agg(pl.col("si").max(), pl.col("date").max())
-        .sort("si")
-        .select("si", "date")
-    )
-
-
 def build_panel(
     signals: pl.DataFrame,
     sessions: pl.DataFrame,
@@ -122,57 +77,29 @@ def build_panel(
 ) -> pl.DataFrame:
     """Filas (fecha de decisión, miembro del índice en esa fecha) con señales y target.
 
-    ``eligible`` (opcional, ``company_id, date``) restringe el universo a las parejas con filtro
-    point-in-time (p. ej. liquidez) antes de calcular ``y_med``; la mediana es del filtrado.
-
-    ``intervals`` trae ``company_id, valid_from, valid_to`` (``valid_to`` nulo = vigente).
+    Envuelve ``transform.panel.build_skeleton`` y ``transform.target.compute_target`` con el
+    precio ``adj_close`` de ``signals`` (columna ``lp`` = ``ln(adj_close)``) y añade las señales.
+    ``eligible`` (opcional, ``company_id, date``) restringe el universo antes de calcular
+    ``y_med``; la mediana es del filtrado. Solo fechas con etiqueta madura y miembros del índice.
     Las filas sin precio en ``t``, entrada o salida tienen ``y`` nulo y no entran en ``y_med``.
     """
-    cal = horizon_calendar(sessions, horizon_days)
-    dec = decision_dates(sessions, frequency).join(cal, on="si", how="inner")
-    members = (
-        dec.select("si", "date")
-        .join(intervals.select("company_id", "valid_from", "valid_to"), how="cross")
-        .filter(
-            (pl.col("valid_from") <= pl.col("date"))
-            & (pl.col("valid_to").is_null() | (pl.col("date") < pl.col("valid_to")))
-        )
-        .select("si", "date", "company_id")
-        .unique(["si", "company_id"])
+    prices = (
+        signals.filter(pl.col("lp").is_not_null())
+        .select("company_id", "date", pl.col("lp").exp().alias("adj_close"))
+        .pipe(target.price_table)
     )
-    if eligible is not None:
-        members = members.join(
-            eligible.select("company_id", "date"), on=["company_id", "date"], how="inner"
-        )
-    lp = signals.select("company_id", "si", "lp")
-    out = (
-        members.join(
-            signals.select("company_id", "si", *SIGNALS), on=["company_id", "si"], how="left"
-        )
-        .join(lp.rename({"lp": "lp_t"}), on=["company_id", "si"], how="left")
-        .join(dec.select("si", "entry_si", "exit_si", "entry_date", "label_end_date"), on="si")
-        .join(
-            lp.rename({"si": "entry_si", "lp": "lp_entry"}),
-            on=["company_id", "entry_si"],
-            how="left",
-        )
-        .join(
-            lp.rename({"si": "exit_si", "lp": "lp_exit"}),
-            on=["company_id", "exit_si"],
-            how="left",
-        )
+    skel = build_skeleton(sessions, intervals, horizon_days, frequency, eligible).filter(
+        pl.col("label_available") & pl.col("in_universe")
     )
-    y = pl.when(pl.col("lp_t").is_not_null()).then(pl.col("lp_exit") - pl.col("lp_entry"))
-    out = out.with_columns(y.alias("y")).with_columns(
-        pl.col("y").median().over("date").alias("y_med")
+    out = compute_target(skel, prices, events=None, exit_events=_NO_EXITS, min_names=1)
+    out = out.join(
+        signals.select("company_id", "si", "lp", *SIGNALS), on=["company_id", "si"], how="left"
     )
     # Sin precio en t no hay señal utilizable: las señales se anulan para no puntuar esas filas.
     out = out.with_columns(
-        [pl.when(pl.col("lp_t").is_not_null()).then(pl.col(s)).alias(s) for s in SIGNALS]
+        [pl.when(pl.col("lp").is_not_null()).then(pl.col(s)).alias(s) for s in SIGNALS]
     )
-    return (
-        out.with_columns((pl.col("y") - pl.col("y_med")).alias("y_cs"))
-        .select(
+    return out.select(
             "date",
             "si",
             "entry_si",
@@ -184,9 +111,7 @@ def build_panel(
             "y_med",
             "y_cs",
             *SIGNALS,
-        )  # fmt: skip
-        .sort("date", "company_id")
-    )
+        ).sort("date", "company_id")  # fmt: skip
 
 
 def coverage_by_date(panel: pl.DataFrame) -> pl.DataFrame:

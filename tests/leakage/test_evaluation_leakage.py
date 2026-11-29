@@ -7,6 +7,7 @@ import pytest
 
 from stockpredictor.evaluation import panel as pn
 from stockpredictor.evaluation import windows
+from stockpredictor.transform.panel import sessions_table
 
 pytestmark = pytest.mark.leakage
 D = dt.date
@@ -14,7 +15,7 @@ D = dt.date
 
 def _build(prices, intervals, h=60, freq="weekly"):
     p = pn.clean_prices(prices)
-    s = pn.sessions_table(p)
+    s = sessions_table(p)
     return pn.build_panel(pn.signal_table(p, s), s, intervals, h, freq), s
 
 

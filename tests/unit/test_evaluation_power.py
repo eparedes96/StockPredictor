@@ -8,13 +8,14 @@ from scipy import stats
 from stockpredictor.evaluation import panel as pn
 from stockpredictor.evaluation import power, windows
 from stockpredictor.evaluation.permutation import permutation_test
+from stockpredictor.transform.panel import sessions_table
 
 D = dt.date
 
 
 def _panel(prices, intervals_factory, h=30, freq="weekly"):
     p = pn.clean_prices(prices)
-    s = pn.sessions_table(p)
+    s = sessions_table(p)
     return pn.build_panel(pn.signal_table(p, s), s, intervals_factory(p), h, freq), s
 
 

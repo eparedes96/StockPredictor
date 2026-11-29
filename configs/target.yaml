@@ -9,3 +9,6 @@ market_component:                # se evalua aparte, sin pretension de poder pre
   only_matured_labels: true      # label_end_date <= t
 excluded_from_cross_sectional_model: [macro, fx, index_return]   # solo un submodelo de mercado futuro, no candidato
 diagnostics: [absolute_return, excess_over_index]
+price_kind_priority: [adj_close, close_split_adjusted, close_raw]   # ADR 0040: un solo tipo en los dos extremos; los dos ultimos -> target_close_only
+unconfirmed_close_jump: null_target_if_close_based                   # ADR 0040
+min_names_per_date: null  # el valor lo pasa el consumidor (CV-5 usa min_eligible_names_per_date; P1-0, 1)

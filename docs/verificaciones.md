@@ -14,7 +14,7 @@ Una "semana de verificaciones" al inicio del desarrollo. Cada una acaba como **r
 | 9 | Acciones en circulación en España (BORME) en 3 a 5 empresas | P4 valoración | pendiente |
 | 10 | Taxonomía de CNMV: impuesto sobre beneficios y beneficio antes de impuestos; tasas legales | ROIC | pendiente |
 | 11 | Hora oficial de publicación del FX del BCE | P8 | pendiente |
-| 12 | ITF: tasas y fechas con fuente oficial | ADR 0028 | pendiente |
+| 12 | ITF: tasas y fechas con fuente oficial | ADR 0028, 0047 | parcial: 0,2 %, > 1.000 M€ al 1-12 anterior y entrada en vigor 2021-01-16 confirmados en fuentes secundarias (2026-11-29); texto del BOE y lista de la AEAT sin leer (el proxy los bloquea); alcance sobre cortos y recompras sin verificar |
 | 13 | Cobertura de Bolsamanía fuera del IBEX y composición histórica del Mercado Continuo | ADR 0027 | pendiente |
 | 14 | Serie del IBEX 35 con dividendos: descarga gratuita | P6 benchmark | pendiente |
 

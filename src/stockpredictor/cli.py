@@ -149,6 +149,21 @@ def build_parser() -> argparse.ArgumentParser:
     te.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     te.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
     te.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    bk = sub.add_parser(
+        "backtest",
+        help="Backtest con costes y liquidez sobre un run de CV-8 (CV-10, ADR 0047).",
+    )
+    bk.add_argument(
+        "--cv8-run-dir",
+        type=Path,
+        required=True,
+        help="experiments/cv8_*/ (con predictions.parquet)",
+    )
+    bk.add_argument("--dataset-dir", type=Path, required=True)
+    bk.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    bk.add_argument("--universe", default="ibex35")
+    bk.add_argument("--bootstrap", type=int, default=2000)
+    bk.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     return parser
 
 
@@ -558,6 +573,24 @@ def _cmd_train_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_backtest(args: argparse.Namespace) -> int:
+    from stockpredictor.evaluation import backtest_run as br
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    try:
+        out = br.run_backtest_cv10(
+            args.cv8_run_dir, args.dataset_dir, args.interim_dir, args.experiments_dir,
+            universe=args.universe, n_boot=args.bootstrap,
+        )  # fmt: skip
+    except br.InputMismatch as e:
+        log.error("%s", e)
+        return 2
+    log.info("backtest en %s", out)
+    print((out / "informe.md").read_text(encoding="utf8"))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -582,6 +615,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_build_dataset(args)
     if args.command == "train-eval":
         return _cmd_train_eval(args)
+    if args.command == "backtest":
+        return _cmd_backtest(args)
     return 0
 
 

@@ -42,6 +42,12 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Yahoo y Bolsamanía no se mezclan dentro de una empresa**; en las 8 con las dos series se usa solo Yahoo y las filas de Bolsamanía se descartan.
 - **Barra del día:** se descarta la barra del día de descarga si se bajó antes de las 18:00 de Madrid. La regla supone la bolsa de Madrid.
 
+## Panel y target (CV-2, ADR 0040)
+- **Filas `split_only` y `close_only`:** su target usa un cierre sin dividendos (`close_split_adjusted` o `close_raw`), `target_close_only = True`; sesgo a la baja respecto al retorno total. Los resultados deben reportarse con y sin esas filas (ADR 0006).
+- **Salidas sin precio de salida:** `y` es nulo y `exit_events.csv` (hoy vacío) solo etiqueta el motivo; no se imputa un valor terminal. El sesgo de supervivencia sigue declarado y vigente: todo resultado "con sesgo de supervivencia".
+- **Saltos del cierre sin confirmar** (343 `unclassified` en el interim, ADR 0039) anulan el target con cierre en las ventanas que los contienen; con `adj_close` no. La revisión manual (`price_jump_review.csv`) sigue vacía.
+- **Calendario de sesiones = unión de las empresas** del universo; no es el calendario oficial de BME (verificación pendiente).
+
 ## Modelado
 - **Potencia limitada.** Con unas 35 empresas y unas 13 observaciones independientes a 365 días, el MDE orientativo del RankIC va de unos 0,066 (h90) a unos 0,13 (h365) con fundamentales (aritmética de la revisión crítica, **no medida**; P1-0 la sustituye por el número real). Frente al efecto de interés de 0,05, lo esperable en el IBEX es "no concluyente", sobre todo a 365 (ADR 0019). Más empresas del mismo mercado no ayudan: comparten ciclo.
 - **h1500 sin modelo** (ADR 0030): solo estadística descriptiva. Si se reactiva, probablemente sería exploratorio o no evaluable (unas 2 ventanas fuera de muestra con unos 21 años; sin medir).

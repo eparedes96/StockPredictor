@@ -5,29 +5,30 @@ import polars as pl
 import pytest
 
 from stockpredictor.evaluation import panel as pn
+from stockpredictor.transform.panel import decision_dates, horizon_calendar, sessions_table
 
 D = dt.date
 
 
 def _sessions(dates):
-    return pn.sessions_table(pl.DataFrame({"date": dates, "company_id": "a", "adj_close": 1.0}))
+    return sessions_table(pl.DataFrame({"date": dates, "company_id": "a", "adj_close": 1.0}))
 
 
 def test_horizon_calendar_exit_is_last_session_within_n_days():
     # lunes a viernes de dos semanas; N = 7: entrada mar 2, límite 9 (mar) -> salida mar 9
     dates = [D(2024, 1, d) for d in (1, 2, 3, 4, 5, 8, 9, 10, 11, 12)]
-    cal = pn.horizon_calendar(_sessions(dates), 7)
+    cal = horizon_calendar(_sessions(dates), 7)
     first = cal.row(0, named=True)
     assert first["entry_date"] == D(2024, 1, 2)
     assert first["label_end_date"] == D(2024, 1, 9)
     # N = 6 desde la entrada del 2 -> límite 8 (lunes): salida lunes 8
-    cal6 = pn.horizon_calendar(_sessions(dates), 6)
+    cal6 = horizon_calendar(_sessions(dates), 6)
     assert cal6.row(0, named=True)["label_end_date"] == D(2024, 1, 8)
 
 
 def test_horizon_calendar_drops_immature_labels():
     dates = [D(2024, 1, d) for d in (1, 2, 3, 4, 5, 8, 9, 10, 11, 12)]
-    cal = pn.horizon_calendar(_sessions(dates), 7)
+    cal = horizon_calendar(_sessions(dates), 7)
     # entrada + 7 días debe caer en o antes de la última sesión (12): entradas hasta el 5
     assert cal["entry_date"].max() == D(2024, 1, 5)
     assert cal["label_end_date"].max() <= D(2024, 1, 12)
@@ -35,7 +36,7 @@ def test_horizon_calendar_drops_immature_labels():
 
 def test_exit_skips_non_sessions():
     dates = [D(2024, 1, 1), D(2024, 1, 2), D(2024, 1, 3), D(2024, 1, 10)]
-    cal = pn.horizon_calendar(_sessions(dates), 5)
+    cal = horizon_calendar(_sessions(dates), 5)
     row = cal.row(0, named=True)  # entrada el 2 -> límite el 7 -> última sesión <= 7 es el 3
     assert row["label_end_date"] == D(2024, 1, 3)
 
@@ -44,12 +45,12 @@ def test_decision_dates_weekly_and_monthly():
     dates = pl.date_range(D(2024, 1, 1), D(2024, 3, 31), "1d", eager=True)
     dates = dates.filter(dates.dt.weekday() <= 5)
     s = _sessions(dates.to_list())
-    weekly = pn.decision_dates(s, "weekly")["date"].to_list()
+    weekly = decision_dates(s, "weekly")["date"].to_list()
     assert all(d.weekday() == 4 for d in weekly[:-1])  # viernes
-    monthly = pn.decision_dates(s, "monthly")["date"].to_list()
+    monthly = decision_dates(s, "monthly")["date"].to_list()
     assert monthly == [D(2024, 1, 31), D(2024, 2, 29), D(2024, 3, 29)]
     with pytest.raises(ValueError):
-        pn.decision_dates(s, "daily")
+        decision_dates(s, "daily")
 
 
 def _flat_prices(path: dict[str, list[float]], start: dt.date | None = None):
@@ -66,7 +67,7 @@ def test_signals_match_hand_computation():
     rng = np.random.default_rng(3)
     p = 20 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
     prices = _flat_prices({"a": list(p)})
-    s = pn.sessions_table(prices)
+    s = sessions_table(prices)
     sig = pn.signal_table(prices, s).sort("si")
     t = 290
     lp = np.log(p)
@@ -84,7 +85,7 @@ def test_low_vol_needs_min_observations():
     for k in range(100, 130):  # 30 huecos seguidos -> menos de 48 retornos válidos en la ventana
         p[k] = None
     prices = _flat_prices({"a": p}).filter(pl.col("adj_close").is_not_null())
-    s = pn.sessions_table(_flat_prices({"a": [1.0] * n}))
+    s = sessions_table(_flat_prices({"a": [1.0] * n}))
     sig = pn.signal_table(prices, s).sort("si")
     assert sig.row(140, named=True)["low_vol_60"] is None
 
@@ -93,7 +94,7 @@ def test_panel_target_is_cross_sectional_and_uses_entry_t_plus_1():
     n = 60
     growth = {"a": 0.002, "b": 0.001, "c": 0.0}
     prices = _flat_prices({c: list(10 * np.exp(g * np.arange(n))) for c, g in growth.items()})
-    s = pn.sessions_table(prices)
+    s = sessions_table(prices)
     sig = pn.signal_table(prices, s)
     iv = pl.DataFrame(
         {"company_id": list(growth), "valid_from": [D(2000, 1, 1)] * 3, "valid_to": [None] * 3},
@@ -113,7 +114,7 @@ def test_panel_respects_membership_and_missing_prices():
     n = 60
     prices = _flat_prices({c: list(10 + np.arange(n) * 0.1) for c in "abc"})
     prices = prices.filter(~((pl.col("company_id") == "c") & (pl.col("date") >= D(2024, 1, 25))))
-    s = pn.sessions_table(prices)
+    s = sessions_table(prices)
     sig = pn.signal_table(prices, s)
     iv = pl.DataFrame(
         {

@@ -22,6 +22,7 @@ from stockpredictor.evaluation import panel as pn
 from stockpredictor.evaluation import power, windows
 from stockpredictor.evaluation.permutation import permutation_test
 from stockpredictor.extraction.manifest import sha256_file
+from stockpredictor.transform.panel import sessions_table
 
 LABEL_SURVIVORSHIP = "con sesgo de supervivencia (sin deslistadas)"
 LABEL_DETECTABLE = "detectable"
@@ -122,7 +123,7 @@ def run(
     eligible: pl.DataFrame | None = None,
 ) -> Results:
     clean = pn.clean_prices(prices.filter(pl.col("date") >= prices_from))
-    sessions = pn.sessions_table(clean)
+    sessions = sessions_table(clean)
     signals = pn.signal_table(clean, sessions)
     data_end = sessions["date"].max()
     n_eff_rows: list[dict[str, object]] = []

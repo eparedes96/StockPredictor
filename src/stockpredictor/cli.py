@@ -132,6 +132,23 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument("--universe", default="ibex35")
     bd.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     bd.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    te = sub.add_parser(
+        "train-eval",
+        help="Ridge walk-forward y baselines de un horizonte, con registro de run (CV-8).",
+    )
+    te.add_argument("--horizon", type=int, required=True, help="N en días naturales (90, 365)")
+    te.add_argument("--dataset-dir", type=Path, help="data/datasets/<universo>/h<N>/<hash>")
+    te.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    te.add_argument(
+        "--ablation", choices=["robust_z", "no_close_only"], help="ablación pre-registrada"
+    )
+    te.add_argument("--universe", default="ibex35")
+    te.add_argument("--permutations", type=int, default=1000)
+    te.add_argument("--bootstrap", type=int, default=2000)
+    te.add_argument("--no-register", action="store_true", help="no registra challenger")
+    te.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    te.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
+    te.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     rp = sub.add_parser(
         "refresh-prices",
         help="Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
@@ -545,6 +562,34 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_train_eval(args: argparse.Namespace) -> int:
+    from stockpredictor.training import run as tr
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    ds_dir = args.dataset_dir
+    if ds_dir is None:  # único dataset del horizonte, si no hay ambigüedad
+        cands = sorted(
+            (args.datasets_dir / args.universe / f"h{args.horizon}").glob("*/manifest.json")
+        )
+        if len(cands) != 1:
+            log.error("indica --dataset-dir: hay %d datasets para h%d", len(cands), args.horizon)
+            return 2
+        ds_dir = cands[0].parent
+    try:
+        out = tr.run_train_eval(
+            ds_dir, args.interim_dir, args.experiments_dir, args.models_dir, args.horizon,
+            ablation=args.ablation, universe=args.universe, n_perm=args.permutations,
+            n_boot=args.bootstrap, register=not args.no_register,
+        )  # fmt: skip
+    except (tr.TrialBudgetExceeded, tr.InputMismatch) as e:
+        log.error("%s", e)
+        return 2
+    log.info("run en %s", out)
+    print((out / "informe.md").read_text(encoding="utf8"))
+    return 0
+
+
 def _cmd_refresh_prices(args: argparse.Namespace) -> int:
     import json
     import shutil
@@ -648,12 +693,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_features_coverage(args)
     if args.command == "build-interim-prices":
         return _cmd_build_interim_prices(args)
+    if args.command == "build-dataset":
+        return _cmd_build_dataset(args)
+    if args.command == "train-eval":
+        return _cmd_train_eval(args)
     if args.command == "refresh-prices":
         return _cmd_refresh_prices(args)
     if args.command == "predict-baselines":
         return _cmd_predict_baselines(args)
-    if args.command == "build-dataset":
-        return _cmd_build_dataset(args)
     return 0
 
 

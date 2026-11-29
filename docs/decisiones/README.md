@@ -59,3 +59,4 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 - **MLOps (P7a):** formato de serialización, registro, `available_at` en producción, evaluación de predicciones maduras, regla de promoción (pre-registrada antes de la primera promoción). P7b queda aplazado.
 - **Mercados (P8):** pertenencia múltiple, cobertura de índices, evaluación de F2, retención.
 - **Abiertos sin decidir:** varias clases de acciones (decisión provisional de la más líquida, ver `convenciones.md`), retenciones sobre dividendos, horas y fechas de los go/no-go.
+| 0045 | Ridge walk-forward, baselines y registro de runs (CV-8) | Coordinador | CV-8 |

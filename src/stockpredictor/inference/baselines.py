@@ -335,7 +335,8 @@ def _write_run(
     commit: str | None,
 ) -> Path:
     snapshot = pred.rows["snapshot_id"][0] if pred.rows.height else "none"
-    run_dir = runs_dir / f"{pred.decision_date}_cv4_{snapshot[:8]}"
+    stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%S")  # una carpeta por ejecución
+    run_dir = runs_dir / f"{pred.decision_date}_cv4_{snapshot[:8]}_{stamp}"
     run_dir.mkdir(parents=True, exist_ok=True)
     summary = {
         "phase": "CV-4",

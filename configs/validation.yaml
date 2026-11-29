@@ -7,3 +7,5 @@ reserved_calendar:             # ADR 0021: reserva global para todos los horizon
   opened: false                # el test final no se ha tocado
   access_log: experiments/test_access_log.csv
 # Las cantidades (train minimo, test minimo, paso, umbrales de viabilidad) viven en preregistered.yaml
+inner:                         # ADR 0042: validacion interna para el ajuste de alfa (estructural, no preregistrada)
+  n_splits: 3                  # el train se parte en n_splits + 1 tramos; el tramo 0 solo entrena

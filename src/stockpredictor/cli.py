@@ -103,6 +103,17 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "continuo")
     rc.add_argument("--permutations", type=int, default=1000)
     rc.add_argument("--seed", type=int, default=20261126)
+    bip = sub.add_parser(
+        "build-interim-prices",
+        help="Une Yahoo y Bolsamanía en data/interim/prices/<hash>/ con contrato validado (CV-1).",
+    )
+    bip.add_argument(
+        "--yahoo-snapshot", action="append", required=True, help="repetible; la última manda"
+    )
+    bip.add_argument("--bolsamania-snapshot", help="instantánea de Bolsamanía (opcional)")
+    bip.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    bip.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
+    bip.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
     return parser
 
 
@@ -357,6 +368,26 @@ def _cmd_report_continuo(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build_interim_prices(args: argparse.Namespace) -> int:
+    import json
+    import shutil
+
+    from stockpredictor.interim import prices as ip
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    out = ip.build_interim_prices(
+        args.raw_dir, args.out_dir, args.yahoo_snapshot, args.bolsamania_snapshot
+    )
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv1_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / ip.MANIFEST_FILE, run_dir / "run.json")
+    shutil.copy(out / "quality_report.md", run_dir / "quality_report.md")
+    log.info("interim en %s; resumen en %s", out, run_dir)
+    print(json.loads((out / ip.MANIFEST_FILE).read_text(encoding="utf8"))["summary"])
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -373,6 +404,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_extract_continuo(args)
     if args.command == "report-continuo":
         return _cmd_report_continuo(args)
+    if args.command == "build-interim-prices":
+        return _cmd_build_interim_prices(args)
     return 0
 
 

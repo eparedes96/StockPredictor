@@ -9,7 +9,7 @@
 | `index_membership/ibex35.csv` | Composición histórica: empresa, índice, intervalo, fechas de anuncio y efectiva. Un CSV por índice | P1, P2 8a, P8 |
 | `yahoo_tickers.csv` | Ticker de Yahoo por `company_id` (`candidate` hasta descarga real), con tickers reutilizados conocidos (ADR 0033) | P1 T1.3 |
 | `exit_events.csv` | Salidas del índice: última fecha con precio, motivo (expropiación, liquidación, absorción...) y resolución | P2 46a, P5a.2 |
-| `price_jump_review.csv` | Revisión manual de saltos candidatos a evento corporativo, empresa por empresa | P2 46a |
+| `price_jump_review.csv` | Revisión manual de saltos candidatos a evento corporativo, empresa por empresa. Se une por `company_id` y `date`; solo las filas con `confirmed = true` cambian la clasificación del evento (ADR 0039) | P2 46a |
 | `statutory_tax_rates.csv` | Tasas legales por país y año para el ROIC (con fuente citada) | P4 25a |
 | `taxonomy_concept_map.csv` | Mapeo concepto → campo canónico por taxonomía y época (CNMV) | P2 24a |
 

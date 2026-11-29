@@ -33,6 +33,13 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - Tickers de `data/reference/continuo_tickers.csv` sin revisar uno a uno (`ticker_source`: 80 `yahoo_search`, 42 `manual_candidate`; 404 en CAM, CVA, ECR, ISE y URB).
 - Resultado: el Continuo baja el MDE (h90 0,116 a 0,081; h365 0,256 a 0,188) sin llegar a 0,05; filtrando por liquidez la mejora casi desaparece. Detalle en `docs/informes/continuo/informe.md`.
 
+## Interim de precios (CV-1, ADR 0039)
+- **`adj_close` de Yahoo no es fiable en todas las series.** En la unión de las dos instantáneas de Yahoo hay 6.244 filas con `adj_close` <= 0 o por encima del cierre (p. ej. DIA 2011-2018, Meliá y Endesa en 2000-2001), que el interim anula (`price_quality = split_only`, 18 empresas). Sus retornos no existen con `adj_close`; CV-2 decide qué hacer con ellas. 916 filas más tienen un cociente `adj_close/close` por debajo de 0,1 y solo se avisan.
+- **Escalones sin explicar:** 12 escalones del cociente sin dividendo ni split declarado (Inditex cada septiembre de 2005 a 2008, Bankinter en 2009 y 2010, Faes Farma, Prosegur, FCC, Acciona y Vidrala). Quedan como `undeclared` en `price_adjustment_events` hasta revisión manual. Y 343 saltos del cierre de más del 25 % sin evento declarado (`unclassified`), mezcla de movimientos reales y ajustes no declarados; `price_jump_review.csv` sigue vacío.
+- **Las 11 empresas solo de Bolsamanía son `close_only`** (sin `adj_close` ni volumen, sin dividendos ni ajuste de splits: el retorno es de precio, ADR 0006).
+- **Yahoo y Bolsamanía no se mezclan dentro de una empresa**; en las 8 con las dos series se usa solo Yahoo y las filas de Bolsamanía se descartan.
+- **Barra del día:** se descarta la barra del día de descarga si se bajó antes de las 18:00 de Madrid. La regla supone la bolsa de Madrid.
+
 ## Modelado
 - **Potencia limitada.** Con unas 35 empresas y unas 13 observaciones independientes a 365 días, el MDE orientativo del RankIC va de unos 0,066 (h90) a unos 0,13 (h365) con fundamentales (aritmética de la revisión crítica, **no medida**; P1-0 la sustituye por el número real). Frente al efecto de interés de 0,05, lo esperable en el IBEX es "no concluyente", sobre todo a 365 (ADR 0019). Más empresas del mismo mercado no ayudan: comparten ciclo.
 - **h1500 sin modelo** (ADR 0030): solo estadística descriptiva. Si se reactiva, probablemente sería exploratorio o no evaluable (unas 2 ventanas fuera de muestra con unos 21 años; sin medir).

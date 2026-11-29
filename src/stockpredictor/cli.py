@@ -170,6 +170,20 @@ def build_parser() -> argparse.ArgumentParser:
     bk.add_argument("--universe", default="ibex35")
     bk.add_argument("--bootstrap", type=int, default=2000)
     bk.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    rv = sub.add_parser(
+        "report-vertical-cut",
+        help="Informe del corte vertical (CV-11): diagnósticos sobre los runs ya hechos.",
+    )
+    rv.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    rv.add_argument("--universe", default="ibex35")
+    rv.add_argument("--horizons", type=int, nargs="+", default=[90, 365])
+    rv.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    rv.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    rv.add_argument("--archive-dir", type=Path, default=REPO_ROOT / "data" / "predictions")
+    rv.add_argument(
+        "--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "corte_vertical"
+    )
+    rv.add_argument("--bootstrap", type=int, default=2000)
     rp = sub.add_parser(
         "refresh-prices",
         help="Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
@@ -629,6 +643,27 @@ def _cmd_backtest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report_vertical_cut(args: argparse.Namespace) -> int:
+    import json
+
+    from stockpredictor.evaluation import reports
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    text, diag = reports.build_report(
+        args.experiments_dir, args.datasets_dir, args.interim_dir, args.archive_dir,
+        universe=args.universe, horizons=tuple(args.horizons),
+        proposal_path=args.out_dir / "propuesta_go_no_go_2.md", n_boot=args.bootstrap,
+    )  # fmt: skip
+    (args.out_dir / "informe.md").write_text(text, encoding="utf8")
+    (args.out_dir / "diagnosticos.json").write_text(
+        json.dumps(diag, indent=2, sort_keys=True, default=str), encoding="utf8"
+    )
+    log.info("informe en %s", args.out_dir / "informe.md")
+    return 0
+
+
 def _cmd_refresh_prices(args: argparse.Namespace) -> int:
     import json
     import shutil
@@ -738,6 +773,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_train_eval(args)
     if args.command == "backtest":
         return _cmd_backtest(args)
+    if args.command == "report-vertical-cut":
+        return _cmd_report_vertical_cut(args)
     if args.command == "refresh-prices":
         return _cmd_refresh_prices(args)
     if args.command == "predict-baselines":

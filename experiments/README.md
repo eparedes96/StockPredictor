@@ -8,3 +8,5 @@ Registro de lo que **entrena, evalúa o consulta el test** (ADR 0015). Es eviden
 - `cv9_<universo>_h<N>_lightgbm_fixed_smoke_<hash>/`: la prueba de interfaz de LightGBM (CV-9, ADR 0046); mismo contenido que un run de CV-8, sin comparaciones confirmatorias ni challenger.
 
 Los resúmenes de ejecución de las etapas del pipeline (`fetch`, `transform`, `features`, `dataset`, `predict`, `monitor`, calidad) van en `runs/`, no aquí.
+
+CV-11 (ADR 0048): réplica a h365 de CV-9 (`cv9_ibex35_h365_lightgbm_fixed_smoke_*`) y de CV-10 (`cv10_ibex35_h365_*`). El informe del corte vertical vive en `docs/informes/corte_vertical/`.

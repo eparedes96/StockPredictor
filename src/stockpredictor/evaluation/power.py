@@ -8,28 +8,17 @@ import numpy as np
 import polars as pl
 from scipy import optimize, stats
 
+from stockpredictor.evaluation import metrics
 from stockpredictor.evaluation.windows import date_days, subsample_indices
 
 
 def rankic_by_date(panel: pl.DataFrame, signal: str, min_names: int) -> pl.DataFrame:
-    """Spearman entre ``signal`` y ``y_cs`` por fecha, sobre los nombres con ambos datos."""
-    df = panel.filter(pl.col("y_cs").is_not_null() & pl.col(signal).is_not_null())
-    return (
-        df.with_columns(
-            rs=pl.col(signal).rank("average").over("date"),
-            ry=pl.col("y_cs").rank("average").over("date"),
-        )
-        .group_by("date")
-        .agg(
-            pl.col("si").first(),
-            pl.col("exit_si").first(),
-            pl.col("entry_date").first(),
-            pl.col("label_end_date").first(),
-            n=pl.len(),
-            ic=pl.corr("rs", "ry"),
-        )
-        .filter((pl.col("n") >= min_names) & pl.col("ic").is_finite())
-        .sort("date")
+    """Spearman entre ``signal`` y ``y_cs`` por fecha, sobre los nombres con ambos datos.
+
+    La fórmula vive en ``evaluation/metrics.py`` (CV-7); aquí solo fija las columnas de P1-0.
+    """
+    return metrics.rank_ic_by_date(
+        panel, signal, min_names, carry=("si", "exit_si", "entry_date", "label_end_date")
     )
 
 

@@ -14,6 +14,6 @@
 **Resultado (informe en `docs/informes/continuo/informe.md`).** MDE titular: h90 0,116 → 0,081 (todo el Continuo) o 0,107 (líquidas); h365 0,256 → 0,188 o 0,227. Ninguna variante llega a 0,05; la cota con infinitos nombres es ~0,07 (h90) y ~0,17 (h365). N_eff no cambia (62 y 13).
 
 **Consecuencias.**
-- Con la regla del ADR 0027, el IBEX pasa a universo de validación técnica salvo decisión en contra del coordinador y de Enrique.
+- La regla del ADR 0027 (IBEX como universo de validación técnica si el MDE a h90 sigue > 0,05) **no se aplica todavía**: Enrique decide junto con el resultado de los precios anteriores a 2006.
 - El sesgo de supervivencia del universo `continuo` es mayor que el del IBEX; los RankIC medios que salen en él (hasta +0,10) no se interpretan como señal.
 - Subir N_eff exige más historia o mercados con ciclo distinto; la historia anterior a 2006 se estudia aparte.

@@ -1,5 +1,5 @@
 # Ganancia de potencia con el Mercado Continuo (solo precios)
-**Resultados con sesgo de supervivencia, mayor en el Continuo que en el IBEX** (ver sección 4). Mismos precios de Yahoo, señales, horizontes, train mínimo (8 años), bloque reservado y reglas que P1-0 (`informe.md`). Datos: 2000-01-03 a 2026-11-27; commit `52f70bc2136c1586ec3ac27b017fa26434a64fa0`.
+**Resultados con sesgo de supervivencia, mayor en el Continuo que en el IBEX** (ver sección 4). Mismos precios de Yahoo, señales, horizontes, train mínimo (8 años), bloque reservado y reglas que P1-0 (`informe.md`). Datos: 2000-01-03 a 2026-11-27; commit `99f6252c57c4eebcdd858d30fb0b2eb96753f5f4`.
 
 ## 1. Antes y después
 `σ` = desviación típica del RankIC entre fechas (mediana de los tres baselines); `σ azar` = la que daría solo el ruido de muestreo del corte transversal (permutación); `σ régimen` = √(σ² − σ azar²): variación del RankIC entre fechas que no depende de cuántos nombres haya. Ampliar nombres solo reduce `σ azar`.
@@ -80,5 +80,5 @@
 - Ampliar al Continuo baja el MDE, pero no lo lleva a 0,05 en ninguna variante: a h90 de 0,116 a 0,081 (todo el Continuo) o 0,107 (solo líquidas); a h365 de 0,256 a 0,188 o 0,227.
 - La mejora viene de más nombres con poca liquidez: filtrando por liquidez, casi desaparece. Es la parte menos operable y la más sesgada por supervivencia.
 - Aun con infinitos nombres, el MDE no baja de ~0,07 (h90) ni de ~0,17 (h365): lo limita `σ régimen` con N_eff fijo. Para 0,05 hace falta más historia o más mercados con ciclo distinto, no más nombres españoles.
-- Regla del go/no-go 1 (ADR 0027): el MDE a h90 con el Continuo sigue > 0,05, así que el IBEX pasa a universo de validación técnica. La decisión es del coordinador y de Enrique; este informe solo aporta el número.
+- Regla del go/no-go 1 (ADR 0027): el MDE a h90 con el Continuo sigue > 0,05, así que la regla llevaría al IBEX a universo de validación técnica. **No se aplica todavía**: Enrique decide junto con el resultado de la historia anterior a 2006; este informe solo aporta el número.
 

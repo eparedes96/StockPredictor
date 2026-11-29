@@ -163,8 +163,8 @@ a empresa (`reviewed = false`; riesgo de ticker reutilizado, como GAM).
 menos operable y la más sesgada por supervivencia.
 - Aun con infinitos nombres, el MDE no baja de ~0,07 (h90) ni de ~0,17 (h365): lo limita `σ régimen` con N_eff \
 fijo. Para 0,05 hace falta más historia o más mercados con ciclo distinto, no más nombres españoles.
-- Regla del go/no-go 1 (ADR 0027): el MDE a h90 con el Continuo sigue > 0,05, así que el IBEX pasa a universo \
-de validación técnica. La decisión es del coordinador y de Enrique; este informe solo aporta el número.
+- Regla del go/no-go 1 (ADR 0027): el MDE a h90 con el Continuo sigue > 0,05, así que la regla llevaría al IBEX a \
+universo de validación técnica. **No se aplica todavía**: Enrique decide junto con el resultado de la historia anterior a 2006; este informe solo aporta el número.
 """
 
 

@@ -29,7 +29,7 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Licencias y términos de uso:** no se registran por proveedor. El proyecto es de uso propio (ADR 0010); si deja de serlo hay que revisar cada fuente.
 
 ## Mercado Continuo (ADR 0036)
-- **Sin composición histórica gratuita del Continuo** (no verificado que BME u otra fuente la publique). El universo `continuo` es la lista de Bolsamanía del 2026-11-29 (122 nombres; 117 con precio en Yahoo) más las salidas del IBEX con precio. Faltan las deslistadas que nunca fueron IBEX: sesgo de supervivencia mayor que el del IBEX.
+- **No hay composición histórica del Continuo en fuentes gratuitas** (no encontrada; no verificado que BME u otra la publique). No se puede reconstruir el universo point-in-time del Continuo. El universo `continuo` es la lista de Bolsamanía del 2026-11-29 (122 nombres; 117 con precio en Yahoo) más las salidas del IBEX con precio. Faltan las deslistadas que nunca fueron IBEX: sesgo de supervivencia mayor que el del IBEX.
 - Tickers de `data/reference/continuo_tickers.csv` sin revisar uno a uno (`ticker_source`: 80 `yahoo_search`, 42 `manual_candidate`; 404 en CAM, CVA, ECR, ISE y URB).
 - Resultado: el Continuo baja el MDE (h90 0,116 a 0,081; h365 0,256 a 0,188) sin llegar a 0,05; filtrando por liquidez la mejora casi desaparece. Detalle en `docs/informes/continuo/informe.md`.
 

@@ -149,6 +149,38 @@ def build_parser() -> argparse.ArgumentParser:
     te.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     te.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
     te.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    rp = sub.add_parser(
+        "refresh-prices",
+        help="Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
+        "de predicciones (CV-4). 429 = parada, salida 2 y sin interim.",
+    )
+    rp.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
+    rp.add_argument(
+        "--base-snapshot",
+        action="append",
+        default=[],
+        help="instantánea(s) anteriores de Yahoo con las empresas que ya no se descargan; "
+        "repetible; la nueva manda",
+    )
+    rp.add_argument("--bolsamania-snapshot", help="instantánea de Bolsamanía (opcional)")
+    rp.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    rp.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
+    rp.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    rp.add_argument("--min-interval", type=float, help="segundos entre peticiones (configs)")
+    rp.add_argument("--max-retries", type=int, default=4)
+    pb = sub.add_parser(
+        "predict-baselines",
+        help="Archiva las predicciones de los baselines (momentum 12-1, reversión 1m, baja "
+        "volatilidad 60 y componente de mercado) para la sesión <= as-of (CV-4).",
+    )
+    pb.add_argument(
+        "--as-of", type=dt.date.fromisoformat, help="AAAA-MM-DD (por defecto, hoy en Madrid)"
+    )
+    pb.add_argument("--interim-dir", type=Path, help="data/interim/prices/<hash> (def.: el último)")
+    pb.add_argument("--archive-dir", type=Path, default=REPO_ROOT / "data" / "predictions")
+    pb.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
+    pb.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    pb.add_argument("--interim-root", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
     return parser
 
 
@@ -558,6 +590,89 @@ def _cmd_train_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_refresh_prices(args: argparse.Namespace) -> int:
+    import json
+    import shutil
+
+    import yaml
+
+    from stockpredictor.extraction import yahoo, yahoo_tables, yahoo_tickers
+    from stockpredictor.interim import prices as ip
+
+    snapshot = args.snapshot or dt.datetime.now(dt.UTC).date().isoformat()
+    sdir = yahoo.snapshot_dir(args.raw_dir, snapshot)
+    _setup_logging(sdir / "run.log")
+    log = logging.getLogger("stockpredictor.cli")
+    cfg = yaml.safe_load((REPO_ROOT / "configs" / "inference.yaml").read_text(encoding="utf8"))
+    min_interval = args.min_interval or float(cfg["fetch"]["min_interval_seconds"])
+    targets, _ = yahoo_tickers.select_targets(
+        yahoo_tickers.load_ticker_table(), yahoo_tickers.membership_windows(), None
+    )
+    if session_may_be_open():
+        log.warning("La Bolsa de Madrid puede estar abierta: lanzar después de las 18:00 (Madrid).")
+    client = yahoo.YahooClient(
+        settings=yahoo.YahooSettings(min_interval=min_interval, max_retries=args.max_retries)
+    )
+    try:
+        summary = yahoo.download_snapshot(targets, args.raw_dir, snapshot, client)
+    except yahoo.RunAborted as exc:
+        log.error("%s", exc)
+        return 2
+    log.info("descarga: %s", summary)
+    if summary.failed:
+        log.error("%d tickers fallaron: no se construye el interim", summary.failed)
+        return 1
+    yahoo_tables.build_tables(args.raw_dir, snapshot)
+    out = ip.build_interim_prices(
+        args.raw_dir, args.out_dir, [*args.base_snapshot, snapshot], args.bolsamania_snapshot
+    )
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv4_refresh_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / ip.MANIFEST_FILE, run_dir / "run.json")
+    log.info("interim en %s", out)
+    print(out)
+    print(json.loads((out / ip.MANIFEST_FILE).read_text(encoding="utf8"))["summary"])
+    return 0
+
+
+def _cmd_predict_baselines(args: argparse.Namespace) -> int:
+    from zoneinfo import ZoneInfo
+
+    from stockpredictor.inference import baselines as ib
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    as_of = args.as_of or dt.datetime.now(ZoneInfo("Europe/Madrid")).date()
+    interim_dir = args.interim_dir or ib.latest_interim_dir(args.interim_root)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    try:
+        res = ib.predict_and_archive(
+            interim_dir,
+            intervals,
+            as_of,
+            archive_root=args.archive_dir,
+            models_dir=args.models_dir,
+            runs_dir=args.runs_dir,
+            prices_from=membership.prices_from(),
+        )
+    except (ib.BlockedError, ib.TestDataError) as exc:
+        log.error("BLOQUEADO, no se predice: %s", exc)
+        return 3
+    for w in res.prediction.warnings:
+        log.warning("%s", w)
+    a = res.appended
+    log.info(
+        "sesión %s (datos hasta %s): %d filas; nuevas %d, ya archivadas %d, con otros datos %d",
+        res.prediction.decision_date, res.prediction.data_as_of, res.prediction.rows.height,
+        a.written, a.skipped_identical, a.skipped_other_data,
+    )  # fmt: skip
+    print(res.run_dir)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -582,6 +697,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_build_dataset(args)
     if args.command == "train-eval":
         return _cmd_train_eval(args)
+    if args.command == "refresh-prices":
+        return _cmd_refresh_prices(args)
+    if args.command == "predict-baselines":
+        return _cmd_predict_baselines(args)
     return 0
 
 

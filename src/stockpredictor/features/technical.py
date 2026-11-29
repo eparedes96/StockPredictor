@@ -17,6 +17,7 @@ Solo polars; sin pandas.
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 from pathlib import Path
 from typing import Any
@@ -72,6 +73,23 @@ def _expr(name: str, spec: dict[str, Any], coverage: float) -> pl.Expr:
         return pl.col("r1").rolling_std(w, min_samples=min_obs(w, coverage)).over(over)
     ma = pl.col("adj_close").rolling_mean(w, min_samples=min_obs(w, coverage)).over(over)
     return pl.when(pl.col("adj_close").is_not_null()).then(pl.col("adj_close") / ma - 1.0)
+
+
+def adj_close_table(prices: pl.DataFrame, prices_from: dt.date | None = None) -> pl.DataFrame:
+    """``company_id, date, adj_close`` solo con ``adj_close > 0`` (el resto queda sin precio).
+
+    Entrada de :func:`feature_table` a partir de ``prices_daily``: regla 4 (solo ``adj_close`` para
+    las técnicas; ``split_only`` y ``close_only`` no la tienen) y un precio no positivo se descarta.
+    """
+    px = prices if prices_from is None else prices.filter(pl.col("date") >= prices_from)
+    return px.select(
+        "company_id",
+        "date",
+        pl.when(pl.col("adj_close") > 0)
+        .then(pl.col("adj_close"))
+        .otherwise(None)
+        .alias("adj_close"),
+    )
 
 
 def feature_table(

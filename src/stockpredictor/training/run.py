@@ -41,11 +41,13 @@ from stockpredictor.extraction.manifest import sha256_file
 from stockpredictor.features.technical import TECHNICAL_FEATURES
 from stockpredictor.interim import prices as ip
 from stockpredictor.training import folds as fo
+from stockpredictor.training import lightgbm as lgbm
 from stockpredictor.training import ridge as rg
 from stockpredictor.transform import target
 from stockpredictor.transform.panel import sessions_table
 
 CODE_VERSION = "cv8.1"
+LGBM_ID = lgbm.CANDIDATE_ID
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TRIALS_HEADER = (
     "date", "universe_id", "horizon_days", "config_hash", "candidate_id", "ablation",
@@ -180,6 +182,46 @@ def build_config(
         if ablation == "no_close_only"
         else "label_available&y_cs&date_ok",
         "target": "y_cs",
+        "folds": {
+            "min_train_years": params.min_train_years,
+            "min_test_years": params.min_test_years,
+            "step_months": params.step_months,
+            "embargo_sessions": params.embargo_sessions,
+            "final_test_years": params.final_test_years,
+            "inner_n_splits": params.inner_n_splits,
+        },
+        "min_names_rankic": int(pre["min_names_per_date_rankic"]),
+    }
+
+
+def build_config_lgbm(
+    pre: dict[str, Any],
+    val: dict[str, Any],
+    horizon: int,
+    dataset_hash: str,
+    universe: str,
+    smoke: dict[str, Any],
+) -> dict[str, Any]:
+    """Configuración de la prueba de interfaz de LightGBM (CV-9): mismas filas, folds y features
+    que el principal de Ridge; hiperparámetros FIJOS de ``configs/lightgbm_smoke.yaml``."""
+    cand = candidate_spec(pre, LGBM_ID)
+    params = fo.FoldParams.from_config(pre, val)
+    return {
+        "code_version": CODE_VERSION,
+        "universe": universe,
+        "horizon_days": horizon,
+        "candidate_id": LGBM_ID,
+        "ablation": None,
+        "dataset_hash": dataset_hash,
+        "model": cand["model"],
+        "role": cand["role"],
+        "features": list(feature_columns(None)),
+        "normalization": "rank",
+        "imputation": "none_native_nan",
+        "hyperparameters": dict(smoke["params"]),
+        "early_stopping": False,
+        "rows": "label_available&y_cs&date_ok",
+        "target": smoke["target"],
         "folds": {
             "min_train_years": params.min_train_years,
             "min_test_years": params.min_test_years,
@@ -339,7 +381,13 @@ def paired_difference(
 
 
 def evaluate(
-    panel: pl.DataFrame, horizon: int, pre: dict[str, Any], n_perm: int, n_boot: int, seed: int
+    panel: pl.DataFrame,
+    horizon: int,
+    pre: dict[str, Any],
+    n_perm: int,
+    n_boot: int,
+    seed: int,
+    confirmatory: bool = True,
 ) -> dict[str, Any]:
     """Evaluación del panel agrupado de test (todos los folds)."""
     signals = ("pred_cs", *BASELINES)
@@ -349,7 +397,7 @@ def evaluate(
     adj = panel.filter(pl.col("usable_adj_only"))  # diagnóstico "sin close_only" sin reajustar
     for s in signals:
         out["signals_adj_only"][s] = _signal_report(adj, s, horizon, pre, n_perm, n_boot, seed)
-    for b in BASELINES:
+    for b in BASELINES if confirmatory else ():
         out["confirmatory"][f"pred_cs_vs_{b}"] = paired_difference(
             panel, "pred_cs", b, horizon, pre, n_boot, seed
         )
@@ -382,8 +430,9 @@ def fold_table(
     """Tabla por fold (DESCRIPTIVA: N_eff 4 a h90 y 1 a h365; nada se interpreta por fold)."""
     pt = fo.plan_table(plan, horizon)
     rec = pl.DataFrame(
-        [{"fold": r["fold"], "alpha": r["alpha"], "n_train_rows": r["n_train_rows"],
-          "n_test_rows": r["n_test_rows"]} for r in records]
+        [{"fold": r["fold"], "alpha": r.get("alpha"), "n_train_rows": r["n_train_rows"],
+          "n_test_rows": r["n_test_rows"]} for r in records],
+        schema_overrides={"alpha": pl.Float64},
     )  # fmt: skip
     ic = metrics.rank_ic_by_date(panel, "pred_cs", min_names).join(
         panel.group_by("date").agg(pl.col("fold").first()), on="date"
@@ -501,8 +550,12 @@ def _fmt(v: Any, nd: int = 4) -> str:
 def render_report(res: dict[str, Any], meta: dict[str, Any]) -> str:
     h = meta["horizon_days"]
     lines = [
-        f"# CV-8: Ridge y baselines, {meta['universe']} h{h}"
-        + (f" (ablación {meta['ablation']})" if meta["ablation"] else ""),
+        (
+            f"# CV-9: LightGBM (prueba de interfaz, hiperparámetros fijos), {meta['universe']} h{h}"
+            if meta.get("candidate_id") == LGBM_ID
+            else f"# CV-8: Ridge y baselines, {meta['universe']} h{h}"
+            + (f" (ablación {meta['ablation']})" if meta["ablation"] else "")
+        ),
         "",
         f"**{significance.SURVIVORSHIP_TAG}. {significance.DESIGN_TAG}** (MDE frente al efecto de "
         f"interés {meta['effect']}). Ningún resultado es una recomendación de inversión.",
@@ -539,13 +592,22 @@ def render_report(res: dict[str, Any], meta: dict[str, Any]) -> str:
     lines += ["", "### Solo filas sin `close_only` (`usable_adj_only`, sin reajustar)", ""]
     lines += SIGNAL_HEADER
     sig_rows(res["signals_adj_only"], "")
-    lines += [
-        "",
-        "## Comparaciones confirmatorias: Ridge menos cada baseline (diferencia de RankIC)",
-        "",
-        "| comparación | fechas | diferencia media | IC 95 % | p principal | MDE | etiqueta |",
-        "|---|---|---|---|---|---|---|",
-    ]
+    if res["confirmatory"]:
+        lines += [
+            "",
+            "## Comparaciones confirmatorias: Ridge menos cada baseline (diferencia de RankIC)",
+            "",
+            "| comparación | fechas | diferencia media | IC 95 % | p principal | MDE | etiqueta |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    else:
+        lines += [
+            "",
+            "## Comparaciones confirmatorias",
+            "",
+            "Ninguna: LightGBM es solo una prueba de interfaz y no es candidato (ADR 0038, 0046). "
+            "Las filas de baselines de la tabla anterior se calculan sobre las mismas filas.",
+        ]
     for name, r in res["confirmatory"].items():
         sub = r.get("subsample", {})
         lines.append(
@@ -598,8 +660,14 @@ def run_train_eval(
     register: bool = True,
     config_dir: Path = CONFIG_DIR,
     now: dt.date | None = None,
+    candidate_id: str = "ridge_rank_8f",
 ) -> Path:
-    """Un run completo. Devuelve la carpeta del run en ``experiments/``."""
+    """Un run completo. Devuelve la carpeta del run en ``experiments/``.
+
+    ``candidate_id="lightgbm_fixed_smoke"`` (CV-9) ejecuta la prueba de interfaz de LightGBM con
+    hiperparámetros fijos: mismo marco, un hash de configuración nuevo, sin challenger ni
+    comparaciones confirmatorias.
+    """
     pre = load_signed(config_dir)  # falla si no está firmado o hay nulos
     val = yaml.safe_load((config_dir / "validation.yaml").read_text(encoding="utf8"))
     if val.get("reserved_calendar", {}).get("opened"):
@@ -608,10 +676,19 @@ def run_train_eval(
     if inputs.manifest["horizon_days"] != horizon:
         raise InputMismatch("el dataset no es del horizonte pedido")
     now = now or dt.datetime.now(dt.UTC).date()
-    cfg = build_config(pre, val, horizon, inputs.manifest["dataset_hash"], universe, ablation)
+    is_lgbm = candidate_id == LGBM_ID
+    if is_lgbm:
+        if ablation is not None:
+            raise ValueError("la prueba de LightGBM no tiene ablaciones pre-registradas")
+        smoke = lgbm.load_smoke_config(config_dir)
+        cfg = build_config_lgbm(pre, val, horizon, inputs.manifest["dataset_hash"], universe, smoke)
+    else:
+        cfg = build_config(pre, val, horizon, inputs.manifest["dataset_hash"], universe, ablation)
     chash = config_hash(cfg)
-    label = ablation or "main"
-    run_dir = experiments_dir / f"cv8_{universe}_h{horizon}_{label}_{chash}"
+    label = LGBM_ID if is_lgbm else (ablation or "main")
+    run_dir = (
+        experiments_dir / f"{'cv9' if is_lgbm else 'cv8'}_{universe}_h{horizon}_{label}_{chash}"
+    )
     is_new = register_trial(
         experiments_dir / "trials_log.csv",
         {
@@ -631,11 +708,14 @@ def run_train_eval(
     rows = df.filter(mask)
     min_names = int(cfg["min_names_rankic"])
     robust_z = ablation == "robust_z"
-    panel, records = walk_forward_predict(
-        rows, plan, columns, cfg["alpha_grid"], robust_z, min_names
-    )
+    if is_lgbm:
+        panel, records = lgbm.walk_forward_predict_lgbm(rows, plan, columns, cfg["hyperparameters"])
+    else:
+        panel, records = walk_forward_predict(
+            rows, plan, columns, cfg["alpha_grid"], robust_z, min_names
+        )
     panel = panel.with_columns(pred_abs=pl.col("pred_cs") + pl.col("market"))
-    res = evaluate(panel, horizon, pre, n_perm, n_boot, seed)
+    res = evaluate(panel, horizon, pre, n_perm, n_boot, seed, confirmatory=not is_lgbm)
     ftab = fold_table(panel, plan, horizon, records, min_names)
     ptab = fo.plan_table(plan, horizon)
 
@@ -648,6 +728,7 @@ def run_train_eval(
     }
     meta = {
         "universe": universe, "horizon_days": horizon, "ablation": ablation,
+        "candidate_id": cfg["candidate_id"],
         "dataset_hash": inputs.manifest["dataset_hash"], "config_hash": chash,
         "git_commit": _git_commit(), "n_folds": len(plan.folds),
         "n_eff_by_fold_summary": f"{ptab['n_eff'].to_numpy().min():.0f} a "
@@ -687,7 +768,7 @@ def run_train_eval(
     manifest["n_eff_by_fold"] = _clean(ptab.to_dicts())
     mpath.write_text(json.dumps(manifest, indent=2, default=str), encoding="utf8")
 
-    if register and ablation is None:
+    if register and ablation is None and not is_lgbm:
         register_challenger(
             models_root, universe, horizon, rows, plan, cfg, chash, inputs, _clean(summary), now
         )

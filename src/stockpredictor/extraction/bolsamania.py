@@ -1,6 +1,6 @@
 """Descarga de históricos de precios de Bolsamanía (``/accion/<slug>/historico-precios``) a ``raw``.
 
-Complementa a Yahoo (ADR 0034): da el ``Close`` real sin ajustar (columna ``Precio``), sin volumen,
+Complementa a Yahoo (ADR 0035): da el ``Close`` real sin ajustar (columna ``Precio``), sin volumen,
 desde 2006-11-30 como pronto, para las empresas que Yahoo no tiene (deslistadas) y para el
 diagnóstico del cociente real/Yahoo. Reglas de ``raw`` como en Yahoo (ADR 0033): límite de tasa,
 backoff ante 429/5xx, parada ante respuestas anómalas (sin evasión de controles), caché por

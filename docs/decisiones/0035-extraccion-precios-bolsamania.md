@@ -1,4 +1,4 @@
-# ADR 0034: Extracción de precios de Bolsamanía como complemento de Yahoo (2026-11-28)
+# ADR 0035: Extracción de precios de Bolsamanía como complemento de Yahoo (2026-11-28)
 **Estado.** Aceptado por el coordinador (P1-0, incremento 2b); pendiente de revisión de Enrique.
 
 **Contexto.** Yahoo no tiene 33 empresas que pasaron por el IBEX (404, deslistadas) y empieza en 2000-01-03 (ADR 0033). Bolsamanía (P1.2 ronda 11, P2.1) da el `Close` real sin ajustar en la columna `Precio`, sin volumen; `Variación %` está ajustada y no se usa. Comprobado el 2026-11-28 desde el navegador de Enrique: la serie más antigua empieza el **2006-11-30** (Santander, Bankinter; sin filas en 1995, 2000 ni 2005), así que **no cubre 1993-1999 ni 2000-2006**.

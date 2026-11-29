@@ -118,8 +118,12 @@ def build_panel(
     intervals: pl.DataFrame,
     horizon_days: int,
     frequency: str,
+    eligible: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
     """Filas (fecha de decisión, miembro del índice en esa fecha) con señales y target.
+
+    ``eligible`` (opcional, ``company_id, date``) restringe el universo a las parejas con filtro
+    point-in-time (p. ej. liquidez) antes de calcular ``y_med``; la mediana es del filtrado.
 
     ``intervals`` trae ``company_id, valid_from, valid_to`` (``valid_to`` nulo = vigente).
     Las filas sin precio en ``t``, entrada o salida tienen ``y`` nulo y no entran en ``y_med``.
@@ -136,6 +140,10 @@ def build_panel(
         .select("si", "date", "company_id")
         .unique(["si", "company_id"])
     )
+    if eligible is not None:
+        members = members.join(
+            eligible.select("company_id", "date"), on=["company_id", "date"], how="inner"
+        )
     lp = signals.select("company_id", "si", "lp")
     out = (
         members.join(

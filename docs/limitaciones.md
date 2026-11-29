@@ -28,6 +28,11 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Retraso conservador de `available_at`:** se calibra con la distribución real y es global, no por fold (ADR 0020). Los parámetros estructurales se calibran con datos anteriores al test final.
 - **Licencias y términos de uso:** no se registran por proveedor. El proyecto es de uso propio (ADR 0010); si deja de serlo hay que revisar cada fuente.
 
+## Mercado Continuo (ADR 0036)
+- **Sin composición histórica gratuita del Continuo** (no verificado que BME u otra fuente la publique). El universo `continuo` es la lista de Bolsamanía del 2026-11-29 (122 nombres; 117 con precio en Yahoo) más las salidas del IBEX con precio. Faltan las deslistadas que nunca fueron IBEX: sesgo de supervivencia mayor que el del IBEX.
+- Tickers de `data/reference/continuo_tickers.csv` sin revisar uno a uno (`ticker_source`: 80 `yahoo_search`, 42 `manual_candidate`; 404 en CAM, CVA, ECR, ISE y URB).
+- Resultado: el Continuo baja el MDE (h90 0,116 a 0,081; h365 0,256 a 0,188) sin llegar a 0,05; filtrando por liquidez la mejora casi desaparece. Detalle en `docs/informes/continuo/informe.md`.
+
 ## Modelado
 - **Potencia limitada.** Con unas 35 empresas y unas 13 observaciones independientes a 365 días, el MDE orientativo del RankIC va de unos 0,066 (h90) a unos 0,13 (h365) con fundamentales (aritmética de la revisión crítica, **no medida**; P1-0 la sustituye por el número real). Frente al efecto de interés de 0,05, lo esperable en el IBEX es "no concluyente", sobre todo a 365 (ADR 0019). Más empresas del mismo mercado no ayudan: comparten ciclo.
 - **h1500 sin modelo** (ADR 0030): solo estadística descriptiva. Si se reactiva, probablemente sería exploratorio o no evaluable (unas 2 ventanas fuera de muestra con unos 21 años; sin medir).

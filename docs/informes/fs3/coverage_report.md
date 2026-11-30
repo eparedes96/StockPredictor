@@ -1,9 +1,9 @@
 # Cobertura de la alineación de fundamentales (FS-3)
 
-Interim de fundamentales `d0d097356a3d678f`. IBEX, fechas de decisión semanales, desde la primera publicación. **Con sesgo de supervivencia** (regla 3). `max_staleness_days = 400` (ADR 0051, no se ha ajustado).
+Interim de fundamentales `e355915005744793`. IBEX, fechas de decisión semanales, desde la primera publicación. **Con sesgo de supervivencia** (regla 3). `max_staleness_days = 400` (ADR 0051, no se ha ajustado).
 
-Filas: 33512; empresas: 60; informes: 1730 (2 con `available_at` estimado).
-Percentil 95 del retraso observado antes del bloque reservado: 60.0 días (la regla de ADR 0051 usa el máximo con 122).
+Filas: 33512; empresas: 60; informes: 1748 (2 con `available_at` estimado).
+Percentil 95 del retraso observado antes del bloque reservado: 61.0 días (la regla de ADR 0051 usa el máximo con 122).
 
 ## Por año
 | year | rows | pct_fresh_report | pct_stale | pct_no_report | pct_individual | pct_net_income_ttm_ok | pct_revenue_ttm_ok | pct_total_assets_t0_ok | median_days_since_report |

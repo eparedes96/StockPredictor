@@ -12,7 +12,7 @@
 - **Obsolescencia.** `days_since_report > max_staleness_days` (400, ADR 0051, leído de `preregistered.yaml` con `load_params`) anula los valores con estado `stale`; `days_since_report` se entrega siempre.
 - **Estados** por cantidad: `ok`, `not_applicable`, `not_reported`, `extraction_error`, `insufficient_history`, `stale`. Prioridad si un TTM combina varios: `not_applicable`, `insufficient_history`, `extraction_error`, `not_reported`.
 - **Retraso conservador.** Ya aplicado en el interim (`available_at_estimated`; hoy 122 días, p95 observado 60). Esta capa no inventa fechas; las filas de prueba se rechazan salvo `allow_test_data`.
-- **Emisores:** se añade Elecnor a `cnmv_issuers.csv` (28 informes; nuevo interim `d0d097356a3d678f`, mismo código). Adolfo Domínguez no se añade: la copia de `raw` de la carpeta compartida no trae sus 11 ficheros. Abanca no cotiza.
+- **Emisores:** se añaden Elecnor y Adolfo Domínguez a `cnmv_issuers.csv` (nuevo interim `e355915005744793`, mismo código; el IBEX no cambia: ninguno es miembro). Abanca no cotiza. La copia de `raw` compartida se completó con los ficheros de Adolfo Domínguez (FS-1, sha256 verificado).
 - **Cobertura medida** (`stockpredictor report-fundamentals-alignment`, `docs/informes/fs3/coverage_report.md`), sin modificar `max_staleness_days`.
 
 **Alternativas.** Unir por `period_end` más un retraso fijo (mezcla informes sin publicar); usar siempre la primera versión (descarta reexpresiones ya públicas); desacumular semestres (el TTM de ADR 0004 no lo necesita); rellenar el ámbito por concepto (mezcla bases contables en un ratio).

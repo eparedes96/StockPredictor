@@ -109,6 +109,18 @@ def build_parser() -> argparse.ArgumentParser:
     exc.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
     exc.add_argument("--min-interval", type=float, default=2.0)
     exc.add_argument("--max-retries", type=int, default=4)
+    exc.add_argument(
+        "--ticker-source",
+        action="append",
+        help="solo filas con este ticker_source (repetible); por defecto todas",
+    )
+    bcu = sub.add_parser(
+        "build-continuo-universe",
+        help="Universo elegible del Continuo por liquidez point-in-time (CO-1, ADR 0053).",
+    )
+    bcu.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    bcu.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "universe" / "continuo")
+    bcu.add_argument("--report-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "co1")
     rc = sub.add_parser(
         "report-continuo",
         help="Informe de ganancia de potencia al ampliar el IBEX al Mercado Continuo (ADR 0036).",
@@ -484,6 +496,8 @@ def _cmd_extract_continuo(args: argparse.Namespace) -> int:
     table = pl.read_csv(REPO_ROOT / "data" / "reference" / "continuo_tickers.csv").filter(
         ~pl.col("in_ibex_history")
     )
+    if args.ticker_source:
+        table = table.filter(pl.col("ticker_source").is_in(args.ticker_source))
     targets = [
         yahoo.Target(ticker=t, company_id=c)
         for t, c in zip(table["yahoo_ticker"], table["company_id"], strict=True)
@@ -499,6 +513,16 @@ def _cmd_extract_continuo(args: argparse.Namespace) -> int:
     yahoo_tables.build_tables(args.raw_dir, args.snapshot)
     print(summary)
     return 0 if summary.failed == 0 else 1
+
+
+def _cmd_build_continuo_universe(args: argparse.Namespace) -> int:
+    from stockpredictor.universe import continuo_build
+
+    _setup_logging(None)
+    summary = continuo_build.build(args.interim_dir, args.out_dir)
+    path = continuo_build.write_report(summary, args.report_dir)
+    print(path.read_text(encoding="utf8"))
+    return 0
 
 
 def _cmd_report_continuo(args: argparse.Namespace) -> int:
@@ -823,6 +847,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_mh3(args)
     if args.command == "extract-prices-continuo":
         return _cmd_extract_continuo(args)
+    if args.command == "build-continuo-universe":
+        return _cmd_build_continuo_universe(args)
     if args.command == "report-continuo":
         return _cmd_report_continuo(args)
     if args.command == "report-features-coverage":

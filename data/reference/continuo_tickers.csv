@@ -121,3 +121,6 @@ es_urbas_grupo_fin,URB.MC,URBAS-GRUPO-FIN,Urbas Grupo Fin.,false,manual_candidat
 es_vidrala,VID.MC,VIDRALA,Vidrala,false,yahoo_search
 es_viscofan,VIS.MC,VISCOFAN,Viscofan,true,yahoo_search
 es_vocento,VOC.MC,VOCENTO,Vocento,false,yahoo_search
+es_arima_real_estate,ARM.MC,,ARIMA REAL ESTATE SOCIMI,false,ipp_yahoo_search
+es_cementos_molins,CMO.MC,,CEMENTOS MOLINS,false,ipp_yahoo_search
+es_torimbia,YTRM.MC,,TORIMBIA SOCIMI,false,ipp_yahoo_search

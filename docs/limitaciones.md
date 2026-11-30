@@ -70,5 +70,11 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Cadencia no automatizada:** quién lanza `refresh-prices` y `predict-baselines` cada semana es decisión abierta; un hueco no corrompe el archivo pero es una fecha de decisión perdida. `data/predictions/` solo existe en el PC de Enrique hasta que se decida una copia (no verificado que exista).
 - **Frescura:** 3 días laborables y 80 % de miembros con precio son umbrales de ingeniería, no calibrados con datos.
 
+## Universo del Mercado Continuo (CO-1, ADR 0053)
+- **Sin composición histórica:** el universo es una regla de liquidez (mediana de 60 sesiones de precio × volumen ≥ 1 M€), no una lista de miembros. Todo resultado lleva "sesgo de supervivencia reforzado".
+- **Deslistadas sin precio:** de 39 emisores del IPP marcados como salida, 22 (56 %) no tienen precio gratuito localizado (cota superior; el IPP no fecha la salida). Las series de Bolsamanía no tienen volumen y nunca son elegibles.
+- **Umbral nominal** en EUR sin ajuste por inflación; volumen de Yahoo posiblemente sin ajustar por splits (no verificado).
+- **Series de IPP nuevas** (ARM, CMO, YTRM): ralas; identidad no revisada.
+
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

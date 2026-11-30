@@ -27,10 +27,14 @@ import polars as pl
 
 from stockpredictor import horizons as horizons_cfg
 from stockpredictor.evaluation import p1_0, power
+from stockpredictor.universe.continuo import (  # noqa: F401  (API pública del módulo)
+    LIQUIDITY_MIN_OBS,
+    LIQUIDITY_THRESHOLD_EUR,
+    LIQUIDITY_WINDOW,
+    liquidity_eligible,
+    listing_intervals,
+)
 
-LIQUIDITY_WINDOW = 60
-LIQUIDITY_MIN_OBS = 48
-LIQUIDITY_THRESHOLD_EUR = 1_000_000.0  # supuesto fijado a priori; sin ajuste posterior
 SCENARIOS = ("ibex", "continuo", "continuo_liquido")
 
 
@@ -50,45 +54,6 @@ def load_combined_prices(
     if dup:
         raise ValueError("company_id repetido entre instantáneas")
     return out, shas
-
-
-def listing_intervals(prices: pl.DataFrame) -> pl.DataFrame:
-    """Intervalo ``[primera, última + 1 día)`` por empresa; sin fin si cotiza en la última sesión."""
-    p = prices.filter(pl.col("adj_close").is_not_null() & (pl.col("adj_close") > 0))
-    data_end: dt.date = p["date"].max()  # type: ignore[assignment]
-    return (
-        p.group_by("company_id")
-        .agg(first=pl.col("date").min(), last=pl.col("date").max())
-        .with_columns(
-            valid_from=pl.col("first"),
-            valid_to=pl.when(pl.col("last") >= data_end - dt.timedelta(days=7))
-            .then(None)
-            .otherwise(pl.col("last") + dt.timedelta(days=1)),
-        )
-        .select("company_id", "valid_from", "valid_to")
-    )
-
-
-def liquidity_eligible(
-    prices: pl.DataFrame, prices_from: dt.date, threshold: float = LIQUIDITY_THRESHOLD_EUR
-) -> pl.DataFrame:
-    """Parejas ``company_id, date`` con mediana móvil de 60 sesiones de valor negociado >= umbral.
-
-    Valor negociado = ``close_split_adjusted`` x ``volume`` (sin dividendos; el volumen de Yahoo
-    puede no estar ajustado por splits, lo que sesga el valor en torno a cada split: no verificado).
-    Solo usa datos hasta la fecha (rodante hacia atrás).
-    """
-    p = (
-        prices.filter(pl.col("date") >= prices_from)
-        .sort("company_id", "date")
-        .with_columns(tv=pl.col("close_split_adjusted") * pl.col("volume"))
-        .with_columns(
-            med=pl.col("tv")
-            .rolling_median(LIQUIDITY_WINDOW, min_samples=LIQUIDITY_MIN_OBS)
-            .over("company_id")
-        )
-    )
-    return p.filter(pl.col("med") >= threshold).select("company_id", "date")
 
 
 @dataclass

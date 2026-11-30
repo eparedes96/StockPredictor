@@ -178,6 +178,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     fc.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
     fc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "cv3")
+    fa = sub.add_parser(
+        "report-fundamentals-alignment",
+        help="Cobertura de la alineación point-in-time de fundamentales sobre el IBEX (FS-3).",
+    )
+    fa.add_argument("--fundamentals-dir", type=Path, required=True)
+    fa.add_argument("--prices-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    fa.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs3")
     bd = sub.add_parser(
         "build-dataset",
         help="Ensambla el dataset (empresa, fecha de decisión) de un horizonte (CV-5).",
@@ -683,6 +690,34 @@ def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report_fundamentals_alignment(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from stockpredictor import horizons as horizons_cfg
+    from stockpredictor.evaluation import fundamentals_coverage as fcov
+    from stockpredictor.evaluation import preregistration
+    from stockpredictor.interim import fundamentals as fu_interim
+    from stockpredictor.interim import prices as ip
+    from stockpredictor.transform import fundamentals as fu
+    from stockpredictor.universe import membership
+
+    reported = pl.read_parquet(args.fundamentals_dir / "fundamentals_reported.parquet")
+    filings = pl.read_parquet(args.fundamentals_dir / "fundamentals_filings.parquet")
+    prices = pl.read_parquet(args.prices_dir / ip.PRICES_FILE)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    pre = preregistration.load_signed()
+    res = fcov.compute(
+        reported, filings, prices, intervals, fu_interim.load_financial_entities(),
+        fu.load_params(), int(pre["final_test_years"]),
+        horizons_cfg.load(REPO_ROOT / "configs").primary,
+    )  # fmt: skip
+    fcov.write(res, args.fundamentals_dir.name, args.out_dir)
+    print(res["rows"])
+    return 0
+
+
 def _cmd_build_dataset(args: argparse.Namespace) -> int:
     import hashlib
     import json
@@ -947,6 +982,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_build_interim_prices(args)
     if args.command == "build-interim-fundamentals":
         return _cmd_build_interim_fundamentals(args)
+    if args.command == "report-fundamentals-alignment":
+        return _cmd_report_fundamentals_alignment(args)
     if args.command == "build-dataset":
         return _cmd_build_dataset(args)
     if args.command == "train-eval":

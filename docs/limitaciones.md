@@ -90,9 +90,17 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Mapa de la taxonomía de 2008 sin etiquetas oficiales** (la CNMV no las publica): los nombres se verificaron contra instancias reales y la identidad contable de los totales, no uno a uno. Sin impuesto sobre beneficios para bancos y aseguradoras de 2008; la amortización de industriales de 2008 queda en `extraction_error` en 144 casos (dos valores distintos en valor absoluto).
 - **Resultado neto y patrimonio incluyen minoritarios** (consolidado). No se mapea la parte atribuible a la dominante.
 - **Entidades financieras:** solo activo, patrimonio, resultado neto y antes de impuestos; ingresos, deuda, flujo operativo, amortización y caja son `not_applicable`. La lista (`financial_entities.csv`) cubre las 10 empresas descargadas; cada emisor nuevo EN o SE debe añadirse (el build falla si no).
-- **Emisores del IPP sin `company_id`** (Abanca, Adolfo Domínguez, Elecnor: 55 documentos) quedan fuera hasta que se les asigne identidad; el Continuo (CO-1) los necesita.
+- **Emisores del IPP sin `company_id`:** Abanca (no cotiza en bolsa: sin empresa ni precios). Elecnor y Adolfo Domínguez entraron en FS-3 por nombre del emisor frente a `continuo_tickers.csv`, sin contraste externo.
 - **Revisión de `cnmv_issuers.csv`:** por nombre del emisor del IPP, sin fuente externa; las sucesiones (Amadeus, Ferrovial, Colonial, Logista, CaixaBank) no se verificaron una a una con registros oficiales.
 - **Tolerancia de reexpresión** (0,1 % o medio paso de redondeo, hasta 1 M€) y **corte del bloque reservado** para el retraso conservador (última publicación menos 3 años) son de ingeniería, no calibrados con métricas de modelo.
+
+## Alineación de fundamentales (FS-3, ADR 0056)
+- **`max_staleness_days = 400` sin calibrar con datos** (ADR 0051). Medido en el IBEX: 0 % de filas obsoletas en casi todos los años y 2-3 % desde 2024 (empresas que dejan de informar; no se ha investigado cuáles); se informa en `docs/informes/fs3/coverage_report.md`, no se cambia.
+- **Sin hora de publicación:** toda cifra entra desde la sesión siguiente a su fecha, también si en realidad se publicó antes de la apertura (pérdida de un día, conservadora).
+- **TTM solo con tres periodos nominales** (6 y 12 meses). El primer TTM de una empresa llega al segundo informe tras su primer anual; el crecimiento interanual necesita otro año más. Cambios de ejercicio (p. ej. Gamesa 2017) dan `insufficient_history`.
+- **Ámbito por fila:** consolidado si tiene informe vigente, si no individual (`scope_fallback`). Una empresa con consolidado desfasado pero individual al día cambia de ámbito, y el ratio entre ámbitos no es comparable; la proporción real es 0 % en el IBEX.
+- **Versiones:** la versión conocida a la fecha mezcla componentes de informes distintos (p. ej. anual original y semestre reexpresado); es lo que el mercado conocía, no una serie homogénea. La primera publicación queda como diagnóstico (`version_policy="first_release"`): difiere en ~5 % de las filas de TTM de resultado neto.
+- **Empresas sin informe en el interim** (ArcelorMittal, Gas Natural, IAG, ADR 0054): ~9 % de las filas de miembros sin ningún dato de fundamentales.
 
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

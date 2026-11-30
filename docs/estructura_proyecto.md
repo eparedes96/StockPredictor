@@ -48,6 +48,7 @@ stockpredictor/
 │   │   └── membership.py        # Miembros vigentes en cada fecha; sector y bolsa vigentes
 │   ├── transform/               # 2a. Alineación point-in-time y tratamiento (compartido con inferencia)
 │   │   ├── calendar.py          # Calendarios Parquet por mercado (sin asumir mercado único)
+│   │   ├── fundamentals.py      # FS-3: sesión siguiente, versión conocida, TTM semestral, ámbito y obsolescencia (ADR 0056)
 │   │   ├── base.py, versions.py, shares.py, market_series.py   # protocolo fit/transform/save/load, versión vigente, acciones, series de otro calendario
 │   │   ├── align.py             # merge_asof por available_at, ffill por empresa, days_since_report; price_for_returns en el panel
 │   │   ├── ttm.py               # TTM y crecimiento YoY

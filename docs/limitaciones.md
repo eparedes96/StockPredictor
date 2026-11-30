@@ -65,8 +65,8 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 
 ## Fundamentales de la CNMV (FS-1, ADR 0054)
 - **Solo semestrales y solo desde 2008-S1.** El IPP no lista trimestres; los periodos 2005 a 2007-S2 no tienen página de detalle (400) ni, por tanto, fecha de publicación. Medido en el IBEX (instantánea 2026-11-30).
-- **Reexpresiones sin verificar (V2).** Ningún emisor tiene dos presentaciones del mismo cierre; no se sabe si el IPP conserva la original. Hasta comprobarlo con un caso conocido de reexpresión, cada cifra puede ser la última versión y `first_release_value` no es construible desde esta fuente (regla 2).
-- **`available_at` = fecha de "Publicación" de la página de detalle.** Coincidía con ESEF en una prueba (Elecnor); no se ha contrastado en otros emisores. Dos filas traen una publicación anterior al cierre (Ebro 2024-S1, Merlin 2014-S1) y se descartan.
+- **Reexpresiones sin verificar (V2).** Solo un cierre de un emisor fuera del IBEX (Bankinter Emisiones 2008-S2) tiene dos presentaciones; no se sabe si el IPP conserva la original tras una reexpresión. Hasta comprobarlo con un caso conocido de reexpresión, cada cifra puede ser la última versión y `first_release_value` no es construible desde esta fuente (regla 2).
+- **`available_at` = fecha de "Publicación" de la página de detalle.** Coincidía con ESEF en una prueba (Elecnor); no se ha contrastado en otros emisores. Ocho filas traen una publicación anterior al cierre (p. ej. Ebro 2024-S1, Merlin 2014-S1) y se descartan; un XBRL (Elecnor 2012-S1) viene vacío.
 - **Cobertura del IBEX:** ArcelorMittal, Gas Natural/Naturgy e IAG no tienen XBRL en el IPP (3 de 48 miembros evaluables); NH Hoteles, Sogecable y Cintra no están en la lista. Esos miembros no tienen fundamentales. Todo resultado con fundamentales sigue "con sesgo de supervivencia".
 - **Mapa emisor → `company_id`** (`data/reference/cnmv_issuers.csv`) por cotejo de nombre, sin revisar; la cobertura depende de él.
 - **Ejercicios no naturales** (Inditex: 31 de enero y 31 de julio): el "semestre" del IPP no es semestre natural; FS-3 debe tratarlo en el TTM.

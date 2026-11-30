@@ -59,7 +59,7 @@ USER_AGENT = (
 )
 # ``ok`` y los estados definitivos no se vuelven a pedir. ``no_detail`` (HTTP 400 en la página de
 # detalle) es lo observado para los periodos anteriores al 2008-S1; se cuenta en el informe.
-DONE_STATUSES = {"ok", "no_detail", "no_xbrl"}
+DONE_STATUSES = {"ok", "no_detail", "no_xbrl", "empty_xbrl"}
 DOCUMENTS_NAME = "documents.csv"
 ISSUERS_NAME = "issuers.csv"
 
@@ -437,6 +437,36 @@ def download_snapshot(
     return summary
 
 
+def _write_doc(
+    docs_path: Path,
+    doc_state: dict[str, dict[str, str]],
+    p: PeriodRef,
+    issuer: Issuer,
+    detail: Detail | None,
+    detail_status: str,
+    xbrl_status: str,
+) -> None:
+    if p.nreg in doc_state and doc_state[p.nreg].get("xbrl_status") == xbrl_status:
+        return
+    row = {
+        "nreg": p.nreg,
+        "issuer_code": issuer.code,
+        "issuer_cif": issuer.cif,
+        "period_label": p.label,
+        "period_start": detail.period_start if detail else "",
+        "period_end": detail.period_end if detail else "",
+        "semester": detail.semester if detail else p.semester,
+        "fiscal_year": detail.fiscal_year if detail else p.fiscal_year,
+        "published_at": detail.published_at if detail else "",
+        "xbrl_guid": detail.xbrl_guid if detail else "",
+        "has_pdf": detail.has_pdf if detail else "",
+        "detail_status": detail_status,
+        "xbrl_status": xbrl_status,
+    }
+    _append_csv(docs_path, DOC_COLUMNS, row)
+    doc_state[p.nreg] = {k: str(v) for k, v in row.items()}
+
+
 def _fetch_period(
     sdir: Path,
     manifest: Path,
@@ -515,6 +545,18 @@ def _fetch_period(
             if res.status != "ok":
                 fail(xkey, res, res.error)
                 return
+            if not res.body:
+                # Observado (Elecnor 2012-S1): HTTP 200 con cuerpo vacío, reproducible. Es un
+                # defecto de la fuente, no un bloqueo: estado definitivo, sin XBRL.
+                append_row(
+                    manifest,
+                    _row(snapshot_id, xkey, issuer.code, xurl, res, "empty_xbrl", "", b"",
+                         name=p.label, error="HTTP 200 con cuerpo vacío"),
+                )  # fmt: skip
+                xbrl_status = "empty_xbrl"
+                summary.no_xbrl += 1
+                _write_doc(docs_path, doc_state, p, issuer, detail, detail_status, xbrl_status)
+                return
             try:
                 scan = scan_xbrl(res.body)
             except IppParseError as exc:
@@ -531,24 +573,7 @@ def _fetch_period(
                      last=str(detail.period_end), name=p.label),
             )  # fmt: skip
             summary.ok += 1
-    if p.nreg not in doc_state or doc_state[p.nreg].get("xbrl_status") != xbrl_status:
-        row = {
-            "nreg": p.nreg,
-            "issuer_code": issuer.code,
-            "issuer_cif": issuer.cif,
-            "period_label": p.label,
-            "period_start": detail.period_start if detail else "",
-            "period_end": detail.period_end if detail else "",
-            "semester": detail.semester if detail else p.semester,
-            "fiscal_year": detail.fiscal_year if detail else p.fiscal_year,
-            "published_at": detail.published_at if detail else "",
-            "xbrl_guid": detail.xbrl_guid if detail else "",
-            "has_pdf": detail.has_pdf if detail else "",
-            "detail_status": detail_status,
-            "xbrl_status": xbrl_status,
-        }
-        _append_csv(docs_path, DOC_COLUMNS, row)
-        doc_state[p.nreg] = {k: str(v) for k, v in row.items()}
+    _write_doc(docs_path, doc_state, p, issuer, detail, detail_status, xbrl_status)
 
 
 __all__ = [

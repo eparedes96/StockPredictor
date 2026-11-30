@@ -1,14 +1,15 @@
 # Informe FS-1: IPP de la CNMV, instantánea `2026-11-30`
 
-- Emisores en la lista: 437; con algún periodo descargado: 68.
-- Documentos (emisor × semestre): 2014; con XBRL: 1741.
+- Emisores en la lista: 437; con algún periodo descargado: 437.
+- Documentos (emisor × semestre): 7888; con XBRL: 6573.
 
 ## Estado de los documentos
 
 | detail_status | xbrl_status | len |
 |---|---|---|
-| ok | ok | 1741 |
-| no_detail |  | 273 |
+| ok | ok | 6573 |
+| no_detail |  | 1314 |
+| ok | empty_xbrl | 1 |
 
 ## V1: ¿hay periodos distintos del semestre?
 
@@ -18,52 +19,52 @@ Etiquetas de periodo distintas en el desplegable del IPP (año sustituido por AA
 
 | fiscal_year | documents | with_xbrl | no_detail |
 |---|---|---|---|
-| 2005 | 86 | 0 | 86 |
-| 2006 | 90 | 0 | 90 |
-| 2007 | 93 | 0 | 93 |
-| 2008 | 96 | 94 | 2 |
-| 2009 | 92 | 92 | 0 |
-| 2010 | 90 | 90 | 0 |
-| 2011 | 92 | 92 | 0 |
-| 2012 | 95 | 95 | 0 |
-| 2013 | 95 | 95 | 0 |
-| 2014 | 98 | 96 | 2 |
-| 2015 | 102 | 102 | 0 |
-| 2016 | 100 | 100 | 0 |
-| 2017 | 104 | 104 | 0 |
-| 2018 | 98 | 98 | 0 |
-| 2019 | 98 | 98 | 0 |
-| 2020 | 96 | 96 | 0 |
-| 2021 | 92 | 92 | 0 |
-| 2022 | 90 | 90 | 0 |
-| 2023 | 86 | 86 | 0 |
-| 2024 | 88 | 88 | 0 |
-| 2025 | 89 | 89 | 0 |
-| 2026 | 44 | 44 | 0 |
+| 2005 | 444 | 0 | 444 |
+| 2006 | 438 | 0 | 438 |
+| 2007 | 416 | 0 | 416 |
+| 2008 | 556 | 543 | 13 |
+| 2009 | 528 | 528 | 0 |
+| 2010 | 506 | 506 | 0 |
+| 2011 | 472 | 472 | 0 |
+| 2012 | 465 | 464 | 0 |
+| 2013 | 403 | 403 | 0 |
+| 2014 | 380 | 378 | 2 |
+| 2015 | 346 | 346 | 0 |
+| 2016 | 325 | 325 | 0 |
+| 2017 | 310 | 310 | 0 |
+| 2018 | 299 | 299 | 0 |
+| 2019 | 290 | 290 | 0 |
+| 2020 | 286 | 286 | 0 |
+| 2021 | 276 | 276 | 0 |
+| 2022 | 267 | 267 | 0 |
+| 2023 | 259 | 259 | 0 |
+| 2024 | 256 | 256 | 0 |
+| 2025 | 248 | 248 | 0 |
+| 2026 | 118 | 117 | 1 |
 
 ## Mapa de taxonomías por tipo de emisor y época
 
 | issuer_type | taxonomy_family | documents | year_from | year_to |
 |---|---|---|---|---|
-| EN | ipp-enc-2008-01-01 | 127 | 2008 | 2015 |
-| EN | ipp_en_2016-06-01 | 39 | 2016 | 2018 |
-| EN | ipp_en_2019-01-01 | 101 | 2018 | 2026 |
-| GE | ipp-gen-2008-01-01 | 613 | 2008 | 2015 |
-| GE | ipp_ge_2016-06-01 | 207 | 2016 | 2018 |
-| GE | ipp_ge_2019-01-01 | 617 | 2018 | 2026 |
-| SE | ipp-seg-2008-01-01 | 16 | 2008 | 2015 |
-| SE | ipp_se_2016-06-01 | 5 | 2016 | 2018 |
-| SE | ipp_se_2019-01-01 | 16 | 2018 | 2026 |
+| EN | ipp-enc-2008-01-01 | 615 | 2008 | 2015 |
+| EN | ipp_en_2016-06-01 | 74 | 2016 | 2018 |
+| EN | ipp_en_2019-01-01 | 160 | 2018 | 2026 |
+| GE | ipp-gen-2008-01-01 | 2978 | 2008 | 2017 |
+| GE | ipp_ge_2016-06-01 | 695 | 2015 | 2018 |
+| GE | ipp_ge_2019-01-01 | 1954 | 2017 | 2026 |
+| SE | ipp-seg-2008-01-01 | 45 | 2008 | 2015 |
+| SE | ipp_se_2016-06-01 | 10 | 2016 | 2018 |
+| SE | ipp_se_2019-01-01 | 42 | 2018 | 2026 |
 
 Detalle por ejercicio en `taxonomy_map.csv`.
 
 ## Retraso entre fin de periodo y publicación (días)
 
-n=1741; mín -698, p5 24, mediana 47, p95 60, máx 639. Negativos: 2.
+n=6574; mín -698, p5 25, mediana 58, p95 119, máx 639. Negativos: 8.
 
 ## V2: reexpresiones y versiones
 
-Pares emisor × fin de periodo con más de un `nreg`: 0 (con fechas de publicación distintas: 0). El desplegable del IPP lista una presentación por semestre; si hay más de una, cada `nreg` se conserva con su fecha. Sin duplicados no se puede afirmar que el IPP conserve la versión original tras una reexpresión.
+Pares emisor × fin de periodo con más de un `nreg`: 1 (con fechas de publicación distintas: 1). El desplegable del IPP lista una presentación por semestre; si hay más de una, cada `nreg` se conserva con su fecha. Sin duplicados no se puede afirmar que el IPP conserve la versión original tras una reexpresión.
 
 ## Cobertura del IBEX histórico (con sesgo de supervivencia no resuelto)
 

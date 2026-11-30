@@ -1,0 +1,11 @@
+company_id,entity_kind,source,source_ref,source_date,confidence,reviewed,notes
+es_banco_popular,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A28000727 #EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_banco_sabadell,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A08000143 #EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_banesto,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A-28000032#EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_bankia,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A-14010342#EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_bankinter,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A28157360 #EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_bbva,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A48265169 #EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_caixabank,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A08663619 #EN,2026-11-30,high,true,Antes de convertirse en banco (Criteria CaixaCorp) presentaba como GE; el mapa sigue tratándola como financiera en todos los periodos
+es_mapfre,insurer,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A08055741 #SE,2026-11-30,high,true,Emisor del IPP de tipo SE (seguros)
+es_santander,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A39000013 #EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)
+es_unicaja,bank,cnmv_ipp_issuer_type,data/reference/cnmv_issuers.csv#A93139053 #EN,2026-11-30,high,true,Emisor del IPP de tipo EN (entidades de crédito)

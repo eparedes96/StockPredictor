@@ -1,66 +1,66 @@
 company_id,issuer_code,issuer_name,source,source_date,confidence,reviewed,notes
-es_abengoa,A41002288 #GE,"ABENGOA, S.A.(EN LIQUIDACIÓN)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_abertis,A08209769 #GE,"ABERTIS INFRAESTRUCTURAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_acciona,A08001851 #GE,"ACCIONA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_acciona_energia,A85483311 #GE,"CORPORACION ACCIONA ENERGIAS RENOVABLES, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_acerinox,A-28250777#GE,"ACERINOX, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_acs,A-28004885#GE,"ACS, ACTIVIDADES DE CONSTRUCCION Y SERVICIOS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_aena,A86212420 #GE,"AENA, S.M.E., S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_agbar,A-08000234#GE,"SOCIEDAD GENERAL DE AGUAS DE BARCELONA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_almirall,A-58869389#GE,"ALMIRALL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_altadis,A-28009033#GE,"ALTADIS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_amadeus_it,A-84236934#GE,"AMADEUS IT GROUP, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_amadeus_it,A-78876919#GE,"AMADEUS IT GROUP, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_antena3,A-78839271#GE,"ATRESMEDIA CORPORACION DE MEDIOS DE COMUNICACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_arcelormittal,N0181056C #GE,"ARCELORMITTAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_banco_popular,A28000727 #EN,"BANCO POPULAR ESPAÑOL, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_banco_sabadell,A08000143 #EN,"BANCO DE SABADELL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_banesto,A-28000032#EN,"BANCO ESPAÑOL DE CREDITO, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_bankia,A-14010342#EN,"BANKIA, S.A (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_bankinter,A28157360 #EN,"BANKINTER, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_bbva,A48265169 #EN,"BANCO BILBAO VIZCAYA ARGENTARIA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_bme,A-83246314#GE,"BOLSAS Y MERCADOS ESPAÑOLES, SDAD HOLDING DE MDOS Y STMAS FIN., S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_caixabank,A08663619 #EN,"CAIXABANK, S.A. (Bancos)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_caixabank,A08663619 #GE,"CAIXABANK, S.A. (General)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_cellnex,A64907306 #GE,"CELLNEX TELECOM, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_cie_automotive,A-20014452#GE,"CIE AUTOMOTIVE, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_colonial,A-28027399#GE,"COLONIAL SFL, SOCIMI, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_colonial,A-08061426#GE,"INMOBILIARIA COLONIAL, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_dia,A28164754 #GE,"DISTRIBUIDORA INTERNACIONAL DE ALIMENTACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_ebro_foods,A47412333 #GE,"EBRO FOODS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_enagas,A-28294726#GE,"ENAGAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_ence,A-28212264#GE,"ENCE ENERGIA Y CELULOSA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_endesa,A-28023430#GE,"ENDESA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_fcc,A-28037224#GE,"FOMENTO DE CONSTRUCCIONES Y CONTRATAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_ferrovial,A81939209 #GE,"FERROVIAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_ferrovial,A-28606556#GE,"GRUPO FERROVIAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_fluidra,A-17728593#GE,"FLUIDRA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_gamesa,A01011253 #GE,"SIEMENS GAMESA RENEWABLE ENERGY, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_grifols,A58389123 #GE,"GRIFOLS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_iberia,A-28017648#GE,"IBERIA LINEAS AEREAS DE ESPAÑA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_iberdrola,A-48010615#GE,"IBERDROLA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_iberdrola_renovables,A-83028035#GE,"IBERDROLA RENOVABLES, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_indra,A-28599033#GE,"INDRA SISTEMAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_inditex,A-15075062#GE,"INDUSTRIA DE DISEÑO TEXTIL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_jazztel,N0067816I #GE,"JAZZTEL, PLC.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_logista,A-28141307#GE,"DISTRIBUCION INTEGRAL LOGISTA, S.A.,CIA. DE",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_logista,A87008579 #GE,"LOGISTA INTEGRAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_mapfre,A08055741 #SE,"MAPFRE, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_masmovil,A20609459 #GE,"MASMOVIL IBERCOM, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_melia,A78304516 #GE,MELIA HOTELS INTERNATIONAL S.A.,cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_merlin,A86977790 #GE,"MERLIN PROPERTIES, SOCIMI, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_ohl,A-48010573#GE,"OBRASCON HUARTE LAIN, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_pharmamar,A-78267176#GE,"PHARMA MAR, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_puig,A66674904 #GE,"PUIG BRANDS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_redeia,A-78003662#GE,"REDEIA CORPORACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_repsol,A78374725 #GE,"REPSOL, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_rovi,A-28041283#GE,"LABORATORIOS FARMACEUTICOS ROVI, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_sacyr,A-28013811#GE,"SACYR, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_santander,A39000013 #EN,"BANCO SANTANDER, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_solaria,A83511501 #GE,"SOLARIA ENERGIA Y MEDIOAMBIENTE, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_tecnicas_reunidas,A-28092583#GE,"TECNICAS REUNIDAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_telecinco,A-79075438#GE,"MEDIASET ESPAÑA COMUNICACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_telefonica,A28015865 #GE,"TELEFONICA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_unicaja,A93139053 #EN,"UNICAJA BANCO, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_union_fenosa,A-28005239#GE,"UNION FENOSA, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
-es_viscofan,A-31065501#GE,"VISCOFAN, S.A.",cnmv_ipp_issuer_list,2026-11-30,medium,false,Cotejo por nombre; sin revisar (se revisa en FS-2)
+es_abengoa,A41002288 #GE,"ABENGOA, S.A.(EN LIQUIDACIÓN)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_abertis,A08209769 #GE,"ABERTIS INFRAESTRUCTURAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_acciona,A08001851 #GE,"ACCIONA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_acciona_energia,A85483311 #GE,"CORPORACION ACCIONA ENERGIAS RENOVABLES, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_acerinox,A-28250777#GE,"ACERINOX, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_acs,A-28004885#GE,"ACS, ACTIVIDADES DE CONSTRUCCION Y SERVICIOS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_aena,A86212420 #GE,"AENA, S.M.E., S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_agbar,A-08000234#GE,"SOCIEDAD GENERAL DE AGUAS DE BARCELONA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_almirall,A-58869389#GE,"ALMIRALL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_altadis,A-28009033#GE,"ALTADIS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_amadeus_it,A-84236934#GE,"AMADEUS IT GROUP, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_amadeus_it,A-78876919#GE,"AMADEUS IT GROUP, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_antena3,A-78839271#GE,"ATRESMEDIA CORPORACION DE MEDIOS DE COMUNICACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_arcelormittal,N0181056C #GE,"ARCELORMITTAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_banco_popular,A28000727 #EN,"BANCO POPULAR ESPAÑOL, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_banco_sabadell,A08000143 #EN,"BANCO DE SABADELL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_banesto,A-28000032#EN,"BANCO ESPAÑOL DE CREDITO, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_bankia,A-14010342#EN,"BANKIA, S.A (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_bankinter,A28157360 #EN,"BANKINTER, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_bbva,A48265169 #EN,"BANCO BILBAO VIZCAYA ARGENTARIA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_bme,A-83246314#GE,"BOLSAS Y MERCADOS ESPAÑOLES, SDAD HOLDING DE MDOS Y STMAS FIN., S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_caixabank,A08663619 #EN,"CAIXABANK, S.A. (Bancos)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_caixabank,A08663619 #GE,"CAIXABANK, S.A. (General)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_cellnex,A64907306 #GE,"CELLNEX TELECOM, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_cie_automotive,A-20014452#GE,"CIE AUTOMOTIVE, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_colonial,A-28027399#GE,"COLONIAL SFL, SOCIMI, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_colonial,A-08061426#GE,"INMOBILIARIA COLONIAL, S.A. (ABSORBIDA)",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_dia,A28164754 #GE,"DISTRIBUIDORA INTERNACIONAL DE ALIMENTACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_ebro_foods,A47412333 #GE,"EBRO FOODS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_enagas,A-28294726#GE,"ENAGAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_ence,A-28212264#GE,"ENCE ENERGIA Y CELULOSA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_endesa,A-28023430#GE,"ENDESA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_fcc,A-28037224#GE,"FOMENTO DE CONSTRUCCIONES Y CONTRATAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_ferrovial,A81939209 #GE,"FERROVIAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_ferrovial,A-28606556#GE,"GRUPO FERROVIAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_fluidra,A-17728593#GE,"FLUIDRA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_gamesa,A01011253 #GE,"SIEMENS GAMESA RENEWABLE ENERGY, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_grifols,A58389123 #GE,"GRIFOLS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_iberia,A-28017648#GE,"IBERIA LINEAS AEREAS DE ESPAÑA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_iberdrola,A-48010615#GE,"IBERDROLA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_iberdrola_renovables,A-83028035#GE,"IBERDROLA RENOVABLES, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_indra,A-28599033#GE,"INDRA SISTEMAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_inditex,A-15075062#GE,"INDUSTRIA DE DISEÑO TEXTIL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_jazztel,N0067816I #GE,"JAZZTEL, PLC.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_logista,A-28141307#GE,"DISTRIBUCION INTEGRAL LOGISTA, S.A.,CIA. DE",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_logista,A87008579 #GE,"LOGISTA INTEGRAL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa; varios emisores de la misma empresa (sucesión de entidad presentadora)
+es_mapfre,A08055741 #SE,"MAPFRE, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_masmovil,A20609459 #GE,"MASMOVIL IBERCOM, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_melia,A78304516 #GE,MELIA HOTELS INTERNATIONAL S.A.,cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_merlin,A86977790 #GE,"MERLIN PROPERTIES, SOCIMI, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_ohl,A-48010573#GE,"OBRASCON HUARTE LAIN, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_pharmamar,A-78267176#GE,"PHARMA MAR, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_puig,A66674904 #GE,"PUIG BRANDS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_redeia,A-78003662#GE,"REDEIA CORPORACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_repsol,A78374725 #GE,"REPSOL, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_rovi,A-28041283#GE,"LABORATORIOS FARMACEUTICOS ROVI, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_sacyr,A-28013811#GE,"SACYR, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_santander,A39000013 #EN,"BANCO SANTANDER, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_solaria,A83511501 #GE,"SOLARIA ENERGIA Y MEDIOAMBIENTE, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_tecnicas_reunidas,A-28092583#GE,"TECNICAS REUNIDAS, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_telecinco,A-79075438#GE,"MEDIASET ESPAÑA COMUNICACION, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_telefonica,A28015865 #GE,"TELEFONICA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_unicaja,A93139053 #EN,"UNICAJA BANCO, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_union_fenosa,A-28005239#GE,"UNION FENOSA, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa
+es_viscofan,A-31065501#GE,"VISCOFAN, S.A.",cnmv_ipp_issuer_list,2026-11-30,high,true,Revisado en FS-2 (2026-11-30): el nombre del emisor del IPP coincide con la empresa; sin contraste con fuente externa

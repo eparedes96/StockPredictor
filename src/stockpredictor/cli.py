@@ -161,6 +161,17 @@ def build_parser() -> argparse.ArgumentParser:
     bip.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
     bip.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
     bip.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    bif = sub.add_parser(
+        "build-interim-fundamentals",
+        help="Lee el raw del IPP de la CNMV a data/interim/fundamentals/<hash>/ (FS-2).",
+    )
+    bif.add_argument("--snapshot", required=True, help="instantánea de raw/fundamentals/cnmv")
+    bif.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    bif.add_argument(
+        "--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "fundamentals"
+    )
+    bif.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    bif.add_argument("--workers", type=int, help="procesos (por defecto, hasta 4)")
     fc = sub.add_parser(
         "report-features-coverage",
         help="Informe de cobertura de las features técnicas sobre el interim de precios (CV-3).",
@@ -623,6 +634,26 @@ def _cmd_build_interim_prices(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_build_interim_fundamentals(args: argparse.Namespace) -> int:
+    import json
+    import shutil
+
+    from stockpredictor.interim import fundamentals as fu
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    out = fu.build_interim_fundamentals(
+        args.raw_dir, args.out_dir, args.snapshot, workers=args.workers
+    )
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_fs2_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / fu.MANIFEST_FILE, run_dir / "run.json")
+    shutil.copy(out / fu.REPORT_FILE, run_dir / fu.REPORT_FILE)
+    log.info("interim en %s; resumen en %s", out, run_dir)
+    print(json.loads((out / fu.MANIFEST_FILE).read_text(encoding="utf8"))["summary"]["rows"])
+    return 0
+
+
 def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
     import json
 
@@ -914,6 +945,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_features_coverage(args)
     if args.command == "build-interim-prices":
         return _cmd_build_interim_prices(args)
+    if args.command == "build-interim-fundamentals":
+        return _cmd_build_interim_fundamentals(args)
     if args.command == "build-dataset":
         return _cmd_build_dataset(args)
     if args.command == "train-eval":

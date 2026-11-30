@@ -68,3 +68,4 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0051 | Pre-registro de la fase de señal | Coordinador (delegado) | FS-0 |
 | 0052 | Costes y rotación por horizonte (MH-3) | Coordinador (delegado) | MH-3 |
 | 0053 | Universo del Mercado Continuo por liquidez point-in-time | Coordinador (delegado) | CO-1 |
+| 0054 | Extractor del IPP de la CNMV y cobertura medida del IBEX | Coordinador (delegado) | FS-1 |

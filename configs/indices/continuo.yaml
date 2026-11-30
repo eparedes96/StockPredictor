@@ -1,0 +1,24 @@
+# Mercado Continuo (CO-1, ADR 0053). Sin composición histórica gratuita (CO-0, docs/verificaciones.md):
+# el universo elegible en cada fecha lo define una regla mecánica y datada, no una lista de miembros.
+id: continuo
+market: continuo
+membership_source: liquidity_rule      # no hay PDF/CSV de altas y bajas del Continuo
+membership_composition_available: false
+# Todo resultado en este universo lleva esta etiqueta (regla 3 de CLAUDE.md y ADR 0053).
+survivorship_label: "sesgo de supervivencia reforzado"
+# Primera fecha con precios de Yahoo (misma que el IBEX; ADR 0033).
+prices_from: 2000-01-03
+# Regla de liquidez. Cantidades heredadas del ADR 0036 y fijadas ANTES de ver ninguna métrica de modelo;
+# no se ajustan. Es la regla de pertenencia al universo, distinta del filtro de coste del backtest
+# (preregistered.yaml, `liquidity`: media de 20 sesiones), que mide operabilidad.
+liquidity:
+  value_basis: close_split_adjusted_x_volume   # EUR nominales, sin ajustar por dividendos ni inflación
+  window_sessions: 60                          # mediana móvil hacia atrás, solo datos hasta la fecha
+  min_observations: 48                         # sesiones con valor negociado válido dentro de la ventana
+  threshold_eur: 1000000
+  no_volume_policy: not_eligible               # Bolsamanía (close_only) no trae volumen: nunca elegible
+# Fuentes de precios. Yahoo manda; Bolsamanía solo rellena empresas sin serie de Yahoo (ADR 0035, 0039).
+price_sources:
+  yahoo_snapshots: [2026-11-26, 2026-11-29, continuo-2026-11-29, co1-2026-11-30]
+  bolsamania_snapshot: 2026-11-28
+issuers_reference: data/reference/ipp_issuers.csv

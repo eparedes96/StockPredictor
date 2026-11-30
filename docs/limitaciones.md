@@ -31,6 +31,7 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 ## Mercado Continuo (ADR 0036)
 - **No hay composición histórica del Continuo en fuentes gratuitas** (no encontrada; no verificado que BME u otra la publique). No se puede reconstruir el universo point-in-time del Continuo. El universo `continuo` es la lista de Bolsamanía del 2026-11-29 (122 nombres; 117 con precio en Yahoo) más las salidas del IBEX con precio. Faltan las deslistadas que nunca fueron IBEX: sesgo de supervivencia mayor que el del IBEX.
 - Tickers de `data/reference/continuo_tickers.csv` sin revisar uno a uno (`ticker_source`: 80 `yahoo_search`, 42 `manual_candidate`; 404 en CAM, CVA, ECR, ISE y URB).
+- **CO-0 (2026-11-30):** la lista de emisores del IPP (437 filas, 316 candidatos a acciones) deja 17 de 40 emisores con baja visible con precio gratuito propio; Bolsamanía no trae volumen, así que no entran en un filtro de liquidez. Detalle y cotas en `docs/verificaciones.md`. El sesgo de supervivencia del Continuo se etiqueta "reforzado".
 - Resultado: el Continuo baja el MDE (h90 0,116 a 0,081; h365 0,256 a 0,188) sin llegar a 0,05; filtrando por liquidez la mejora casi desaparece. Detalle en `docs/informes/continuo/informe.md`.
 
 ## Interim de precios (CV-1, ADR 0039)

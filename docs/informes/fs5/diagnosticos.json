@@ -1,0 +1,37 @@
+{
+  "family": [
+    {
+      "diff": 0.007121294604706106,
+      "diff_all_dates": 0.006688933723238431,
+      "holm_rejects": false,
+      "horizon": 90,
+      "key": "pred_ridge_price_fund_vs_low_vol_60",
+      "label": "sin se\u00f1al con potencia suficiente",
+      "mde": 0.04784923548538947,
+      "meets": false,
+      "net_diff": -0.007589468313775832,
+      "p_boot": 0.5382308845577212,
+      "p_deflated": 1.0,
+      "p_holm": 1.0,
+      "p_sub": 0.6938005343610765,
+      "trials": 7
+    },
+    {
+      "diff": 0.00022436765397746848,
+      "diff_all_dates": -0.000590408230030569,
+      "holm_rejects": false,
+      "horizon": 365,
+      "key": "pred_ridge_price_fund_vs_low_vol_60",
+      "label": "no concluyente",
+      "mde": 0.1259326046791349,
+      "meets": false,
+      "net_diff": -0.011655449130439434,
+      "p_boot": 0.9720139930034982,
+      "p_deflated": 1.0,
+      "p_holm": 1.0,
+      "p_sub": 0.5946821376792774,
+      "trials": 5
+    }
+  ],
+  "verdict": "los fundamentales no aportan sobre baja volatilidad 60"
+}

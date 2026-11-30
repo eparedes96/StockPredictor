@@ -20,11 +20,14 @@ diagnóstico, no columnas del modelo: la lista de features es cerrada (ADR 0051)
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import polars as pl
 
+from stockpredictor.extraction.manifest import sha256_file
 from stockpredictor.features import fundamentals as ff
 from stockpredictor.quality import dataset_schemas as ds
 from stockpredictor.transform.normalize import rank_normalize
@@ -107,3 +110,63 @@ def imputation_share(
         rows,
         schema={"column": pl.String, "train_null_share": pl.Float64, "test_null_share": pl.Float64},
     )
+
+
+# --- Tabla de fundamentales junto al dataset (FS-6) -----------------------------------------------
+
+FUNDAMENTALS_FILE = "fundamentals.parquet"
+MANIFEST_FILE = "manifest.json"
+KEYS = ("company_id", "date")
+
+
+def build_table(
+    dataset: pl.DataFrame,
+    reported: pl.DataFrame,
+    sessions: list,
+    financial: set[str],
+    params: Any,
+    min_names: int,
+) -> pl.DataFrame:
+    """``(company_id, date)`` + ``FUND_COLUMNS`` para todas las claves del dataset.
+
+    La alineación as-of ocurre en ``transform.fundamentals.align_fundamentals`` (``available_at``,
+    sesión siguiente, versión conocida); aquí solo se orquesta y se aplica ``attach_fundamentals``.
+    """
+    from stockpredictor.transform import fundamentals as fu
+
+    keys = dataset.select(*KEYS)
+    aligned = fu.align_fundamentals(reported, keys, sessions, params)
+    feats = ff.fundamental_features(aligned, financial)
+    attached = attach_fundamentals(dataset.select(*KEYS), feats, min_names)
+    return attached.select(*KEYS, *FUND_COLUMNS)
+
+
+def write_table(dataset_dir: Path, table: pl.DataFrame, source: dict[str, Any]) -> None:
+    """Escribe ``fundamentals.parquet`` junto al dataset y lo anota en su manifiesto.
+
+    No cambia ``dataset_hash`` (el hash cubre solo ``OUTPUT_COLUMNS`` del corte vertical).
+    """
+    ds.validate_fundamentals(table)
+    table.sort(*KEYS).write_parquet(dataset_dir / FUNDAMENTALS_FILE)
+    mpath = dataset_dir / MANIFEST_FILE
+    manifest = json.loads(mpath.read_text(encoding="utf8"))
+    manifest["fundamentals"] = {
+        **source,
+        "file": FUNDAMENTALS_FILE,
+        "rows": table.height,
+        "sha256": sha256_file(dataset_dir / FUNDAMENTALS_FILE),
+    }
+    mpath.write_text(json.dumps(manifest, indent=2, default=str), encoding="utf8")
+
+
+def read_table(dataset_dir: Path) -> tuple[pl.DataFrame, dict[str, Any]]:
+    """Lee y verifica la tabla de fundamentales de un dataset (sha256 y contrato)."""
+    manifest = json.loads((dataset_dir / MANIFEST_FILE).read_text(encoding="utf8"))
+    meta = manifest.get("fundamentals")
+    if not meta:
+        raise FundamentalsAttachError(f"{dataset_dir}: el dataset no trae fundamentales")
+    if sha256_file(dataset_dir / FUNDAMENTALS_FILE) != meta["sha256"]:
+        raise FundamentalsAttachError(f"{dataset_dir}: fundamentals.parquet no coincide")
+    table = pl.read_parquet(dataset_dir / FUNDAMENTALS_FILE)
+    ds.validate_fundamentals(table)
+    return table, meta

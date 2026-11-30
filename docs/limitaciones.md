@@ -84,5 +84,15 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Umbral nominal** en EUR sin ajuste por inflación; volumen de Yahoo posiblemente sin ajustar por splits (no verificado).
 - **Series de IPP nuevas** (ARM, CMO, YTRM): ralas; identidad no revisada.
 
+## Interim de fundamentales (FS-2, ADR 0055)
+- **Reexpresiones solo posteriores al primer informe.** Las versiones salen de las cifras comparativas del informe siguiente. El IPP lista una presentación por semestre y no se puede afirmar que un `nreg` no sustituya a uno anterior: la "primera versión" puede ser ya una reexpresión (V2 sigue abierta). Una reexpresión no recogida por el comparativo (p. ej. un periodo sin informe posterior) no se detecta.
+- **`available_at` solo con fecha, sin hora.** La fuente no da la hora de publicación; "si se publica tras el cierre, vale desde la sesión siguiente" se aplica en `transform/` suponiendo, por seguridad, publicación tras el cierre. 2 informes sin fecha válida llevan `available_at` estimado (122 días).
+- **Mapa de la taxonomía de 2008 sin etiquetas oficiales** (la CNMV no las publica): los nombres se verificaron contra instancias reales y la identidad contable de los totales, no uno a uno. Sin impuesto sobre beneficios para bancos y aseguradoras de 2008; la amortización de industriales de 2008 queda en `extraction_error` en 144 casos (dos valores distintos en valor absoluto).
+- **Resultado neto y patrimonio incluyen minoritarios** (consolidado). No se mapea la parte atribuible a la dominante.
+- **Entidades financieras:** solo activo, patrimonio, resultado neto y antes de impuestos; ingresos, deuda, flujo operativo, amortización y caja son `not_applicable`. La lista (`financial_entities.csv`) cubre las 10 empresas descargadas; cada emisor nuevo EN o SE debe añadirse (el build falla si no).
+- **Emisores del IPP sin `company_id`** (Abanca, Adolfo Domínguez, Elecnor: 55 documentos) quedan fuera hasta que se les asigne identidad; el Continuo (CO-1) los necesita.
+- **Revisión de `cnmv_issuers.csv`:** por nombre del emisor del IPP, sin fuente externa; las sucesiones (Amadeus, Ferrovial, Colonial, Logista, CaixaBank) no se verificaron una a una con registros oficiales.
+- **Tolerancia de reexpresión** (0,1 % o medio paso de redondeo, hasta 1 M€) y **corte del bloque reservado** para el retraso conservador (última publicación menos 3 años) son de ingeniería, no calibrados con métricas de modelo.
+
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

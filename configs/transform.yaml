@@ -1,2 +1,3 @@
-conservative_delay_days: {}     # por mercado y tipo de informe; percentil en preregistered.yaml; global, fijado por ADR antes de entrenar
-max_staleness_days: {}          # por mercado y periodicidad; medido, no inventado
+# Los parametros de la alineacion de fundamentales (retraso conservador y max_staleness_days) viven
+# firmados en preregistered.yaml (phase2_signal.availability, ADR 0051); transform/fundamentals.py
+# los lee de ahi con load_params(). No se duplican aqui.

@@ -34,3 +34,18 @@ Una "semana de verificaciones" al inicio del desarrollo. Cada una acaba como **r
 - Determinismo: con `deterministic=True`, `force_col_wise=True` y semilla fija, dos ajustes dan predicciones idénticas bit a bit (test), y con `n_jobs` 1, 2 y 4 sobre 5.000 filas y 8 features el máximo de la diferencia fue 0,0. Un segundo proceso reprodujo el run de h90 con los mismos números (ver ADR 0046).
 - Rendimiento: el run completo de h90 (15 folds, 26.144 filas de test, 1.000 permutaciones y 2.000 remuestreos) tardó unos 9 s en el entorno cloud.
 - **Sin verificar:** Windows y el PC de Enrique, otras versiones de LightGBM o scikit-learn, y el determinismo entre plataformas. CI (Python 3.11 y 3.12) ejecuta los tests de `tests/unit/test_lightgbm.py`.
+
+## Verificaciones previas de la fase de señal (FS-0, 2026-11-30)
+Resultado de V1 a V6 del plan (`planes/fase2_senal/plan.md`, sección 6). FS-0 no extrae datos, así que solo se cierra lo que se resuelve leyendo código o consultando una fuente.
+
+| V | Verificación | Estado | Evidencia |
+|---|---|---|---|
+| V1 | ¿Q1/Q3 en el IPP antes de 2021? | **pendiente (FS-1)** | Requiere descargar. Solo se confirma que `cnmv.es/ipps/default.aspx` responde HTTP 200 desde el cloud (2026-11-30). |
+| V2 | Reexpresiones y versión original en el IPP | **pendiente (FS-1)** | Requiere descargar. Hasta entonces rige la regla 2 y se anota en `limitaciones.md` si solo hay la última versión. |
+| V3 | 10 cierres reales de Bolsamanía contra una fuente independiente | **pendiente (FS-4 o antes)** | Mantiene apagadas las valoraciones (regla 4, ADR 0013). |
+| V4 | Acciones en circulación (portada del semestral) para el IBEX | **pendiente (FS-1/FS-2)** | Mantiene apagadas las valoraciones. |
+| V5 | ¿El código de permutación admite varios horizontes? | **resuelta: no** | `evaluation/permutation.py::permutation_test` recibe un `horizon_days` y una señal; baraja cada fecha de forma independiente y devuelve p-valores por horizonte. No hay contraste conjunto. MH-4 debe añadir una permutación compartida entre horizontes o usar Holm (ADR 0050). |
+| V6 | Hashes del corte vertical en el PC y en Windows | **pendiente (MH-1)** | Requiere el PC de Enrique; MH-1 lo necesita para comparar antes y después de sacar 90 y 365 del código. |
+
+**Plazos legales de `available_at` (para el retraso conservador).** El plazo de 3 meses del informe del primer semestre (ampliado de 2 a 3 meses por la Ley 11/2015) aparece en la búsqueda; el de 4 meses del informe anual **no se pudo confirmar** y el texto consolidado del BOE (RD 1362/2007 y arts. 99-100 de la Ley 6/2023) no se leyó. Por eso el pre-registro usa `max(122 días, percentil 95 observado)` y lo etiqueta supuesto (ADR 0051).
+

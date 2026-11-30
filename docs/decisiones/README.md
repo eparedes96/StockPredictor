@@ -63,3 +63,6 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0046 | LightGBM como prueba de interfaz, hiperparámetros fijos (CV-9) | Coordinador | CV-9 |
 | 0047 | Backtest con costes y liquidez (CV-10) | Coordinador | CV-10 |
 | 0048 | Informe del corte vertical y réplica a h365 (CV-11) | Coordinador | CV-11 |
+| 0049 | Go/no-go 2 revisado: fundamentales, multihorizonte y Continuo | Coordinador (delegado) | FS-0 |
+| 0050 | Horizontes con roles y presupuesto de pruebas acumulado (modifica 0030 y 0038) | Coordinador (delegado) | FS-0 |
+| 0051 | Pre-registro de la fase de señal | Coordinador (delegado) | FS-0 |

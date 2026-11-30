@@ -203,6 +203,12 @@ def build_parser() -> argparse.ArgumentParser:
     bd.add_argument(
         "--frequency", choices=["weekly", "monthly"], help="por defecto, horizons.yaml (ADR 0026)"
     )
+    bd.add_argument(
+        "--fundamentals-dir",
+        type=Path,
+        help="data/interim/fundamentals/<hash>: añade al dataset la tabla ampliada de "
+        "fundamentales (rango por fecha, estados; FS-6, ADR 0058). No cambia dataset_hash.",
+    )
     bd.add_argument("--universe", default="ibex35")
     bd.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     bd.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
@@ -231,6 +237,19 @@ def build_parser() -> argparse.ArgumentParser:
     te.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     te.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
     te.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    ab = sub.add_parser(
+        "ablation-fundamentals",
+        help="Ablación pre-registrada de FS-5: precio, fundamentales y ambos frente a baja "
+        "volatilidad 60, con Holm y costes (ADR 0051). Gasta hashes del presupuesto.",
+    )
+    ab.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    ab.add_argument("--horizons", type=int, nargs="+", help="por defecto, los confirmatorios")
+    ab.add_argument("--universe", default="ibex35")
+    ab.add_argument("--permutations", type=int, default=1000)
+    ab.add_argument("--bootstrap", type=int, default=2000)
+    ab.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    ab.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    ab.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs5")
     bk = sub.add_parser(
         "backtest",
         help="Backtest con costes y liquidez sobre un run de CV-8 (CV-10, ADR 0047).",
@@ -825,6 +844,31 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
     }
     by_year, _, md = asm.mask_report(df, {"horizonte": args.horizon, "frecuencia": freq, **cfg})
     out = asm.write_dataset(df, args.out_dir / args.universe / f"h{args.horizon}", meta, md)
+    if args.fundamentals_dir is not None:
+        from stockpredictor.dataset import fundamentals as dfu
+        from stockpredictor.interim import fundamentals as fu_interim
+        from stockpredictor.transform import fundamentals as fu
+        from stockpredictor.transform.panel import sessions_table
+
+        fm = json.loads((args.fundamentals_dir / "manifest.json").read_text(encoding="utf8"))
+        reported = pl.read_parquet(args.fundamentals_dir / "fundamentals_reported.parquet")
+        px = prices.filter(pl.col("date") >= pfrom)
+        cal = sessions_table(target.price_table(px))["date"].to_list()
+        table = dfu.build_table(
+            df, reported, cal, fu_interim.load_financial_entities(), fu.load_params(), min_el
+        )
+        dfu.write_table(
+            out,
+            table,
+            {
+                "fundamentals_interim_hash": fm["interim_hash"],
+                "fundamentals_code_version": fm.get("code_version"),
+                "fundamentals_reported_sha256": fm["outputs"]["fundamentals_reported.parquet"][
+                    "sha256"
+                ],
+            },
+        )
+        log.info("fundamentales añadidos: %d filas", table.height)
     by_year.write_csv(out / "filas_por_anio.csv")
     run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv5_h{args.horizon}_{out.name}"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -860,6 +904,33 @@ def _cmd_train_eval(args: argparse.Namespace) -> int:
         return 2
     log.info("run en %s", out)
     print((out / "informe.md").read_text(encoding="utf8"))
+    return 0
+
+
+def _cmd_ablation_fundamentals(args: argparse.Namespace) -> int:
+    from stockpredictor import horizons as horizons_cfg
+    from stockpredictor.evaluation import fs5_report, preregistration
+    from stockpredictor.training import fs5
+    from stockpredictor.training import run as tr
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    block = preregistration.load_phase2()
+    hs = args.horizons or list(horizons_cfg.load(REPO_ROOT / "configs").confirmatory)
+    runs = {}
+    try:
+        for h in hs:
+            ds_dir = fs5.load_dataset_dir(args.datasets_dir, args.universe, h)
+            runs[h] = fs5.run_horizon(
+                ds_dir, args.interim_dir, args.experiments_dir, h, universe=args.universe,
+                n_perm=args.permutations, n_boot=args.bootstrap,
+            )  # fmt: skip
+            log.info("h%d: run en %s", h, runs[h])
+    except (tr.TrialBudgetExceeded, tr.InputMismatch, fs5.AblationError) as e:
+        log.error("%s", e)
+        return 2
+    verdict = fs5_report.write(fs5_report.load_runs(runs), block, args.out_dir)
+    log.info("informe en %s; veredicto: %s", args.out_dir / "informe.md", verdict)
     return 0
 
 
@@ -1027,6 +1098,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_build_dataset(args)
     if args.command == "train-eval":
         return _cmd_train_eval(args)
+    if args.command == "ablation-fundamentals":
+        return _cmd_ablation_fundamentals(args)
     if args.command == "backtest":
         return _cmd_backtest(args)
     if args.command == "report-vertical-cut":

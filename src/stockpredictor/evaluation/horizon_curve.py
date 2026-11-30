@@ -180,21 +180,25 @@ def _pct(v: Any) -> str:
 
 
 def render(
-    res: dict[str, Any], net: pl.DataFrame, meta: dict[str, Any], roles: dict[int, str]
-) -> str:
+    res: dict[str, Any], net: pl.DataFrame, meta: dict[str, Any], roles: dict[int, str],
+    label: str = "IBEX", step: str = "MH-4", survivorship: str = SURV, cand_note: str | None = None,
+) -> str:  # fmt: skip
     hs = sorted(roles)
     out = [
-        "# MH-4: curva de horizontes con corrección por familia (IBEX, solo precio)",
+        f"# {step}: curva de horizontes con corrección por familia ({label}, solo precio)",
         "",
-        f"**{SURV}; costes = supuesto; descriptivo.** Investigación cuantitativa, no es una recomendación de inversión. Test final **no abierto**.",
+        f"**{survivorship}; costes = supuesto; descriptivo.** Investigación cuantitativa, no es una recomendación de inversión. Test final **no abierto**.",
         "",
         f"Interim `{meta['interim_hash']}`, commit `{meta['git_commit']}`, configuración `{meta['config_hash']}`. "
-        "Candidato: `ridge_price` (las 8 features de precio, hash de FS-5 a h90 y h365; hash propio a h30 y h182). "
-        "Referencias: baja volatilidad 60, reversión 1m y momentum 12-1. Todas las señales sobre las **mismas filas** (las de test del Ridge).",
+        + (
+            cand_note
+            or "Candidato: `ridge_price` (las 8 features de precio, hash de FS-5 a h90 y h365; hash propio a h30 y h182). "
+        )
+        + "Referencias: baja volatilidad 60, reversión 1m y momentum 12-1. Todas las señales sobre las **mismas filas** (las de test del Ridge).",
         "",
         "## Presupuesto de hashes (ADR 0050)",
         "",
-        "| h | rol | hash | nuevo en MH-4 | hashes en el horizonte tras MH-4 | techo |",
+        f"| h | rol | hash | nuevo en {step} | hashes en el horizonte tras {step} | techo |",
         "|---|---|---|---|---|---|",
     ]
     for h in hs:
@@ -269,7 +273,7 @@ def render(
         "- El MDE de cada celda supera el efecto de interés (0,05) salvo contrastes pareados; un `p` grande es ausencia de evidencia, no de señal.",
         '- h30 y h182 son **exploratorios** (ADR 0050): se entrenaron porque MH-2 los declara viables (≥ 10 ventanas) y la baja volatilidad conserva colchón de coste en MH-3 (a h182 el colchón es estrecho: ver break-even de la tabla de cartera, ADR 0060); no pueden decir "supera a la referencia".',
         "- El máx-t usa 4 horizontes por señal (familia pre-registrada); las 4 señales y los costes no se corrigen entre sí. Con meses como unidad y ~190 meses, a h365 solo hay ~13 ventanas independientes: el máx-t es aproximado.",
-        f"- {SURV}: sin deslistadas sin precio; los cuatro horizontes comparten ciclo y datos, así que la curva no es evidencia independiente por horizonte.",
+        f"- {survivorship}: sin deslistadas sin precio; los cuatro horizontes comparten ciclo y datos, así que la curva no es evidencia independiente por horizonte.",
         "- Costes y ITF son supuestos (ADR 0028, 0047).",
         "",
     ]
@@ -280,6 +284,7 @@ def run(
     run_dirs: dict[int, Path], interim_dir: Path, out_dir: Path, hashes: dict[int, dict[str, Any]],
     n_perm: int = 1000, n_boot: int = 2000, seed: int = significance.DEFAULT_SEED,
     config_dir: Path = CONFIG_DIR, now: dt.date | None = None,
+    label: str = "IBEX", step: str = "MH-4", survivorship: str = SURV, cand_note: str | None = None,
 ) -> Path:  # fmt: skip
     pre = load_signed(config_dir)
     load_phase2(config_dir)
@@ -302,7 +307,9 @@ def run(
         "survivorship_bias": True, "hashes": {str(h): hashes[h] for h in hashes},
     }  # fmt: skip
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "informe.md").write_text(render(res, net, meta, roles), encoding="utf8")
+    (out_dir / "informe.md").write_text(
+        render(res, net, meta, roles, label, step, survivorship, cand_note), encoding="utf8"
+    )
     net.write_csv(out_dir / "cartera_neta.csv")
     rows = []
     for c in res["cells"].values():

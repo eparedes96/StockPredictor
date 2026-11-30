@@ -83,6 +83,7 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Deslistadas sin precio:** de 39 emisores del IPP marcados como salida, 22 (56 %) no tienen precio gratuito localizado (cota superior; el IPP no fecha la salida). Las series de Bolsamanía no tienen volumen y nunca son elegibles.
 - **Umbral nominal** en EUR sin ajuste por inflación; volumen de Yahoo posiblemente sin ajustar por splits (no verificado).
 - **Series de IPP nuevas** (ARM, CMO, YTRM): ralas; identidad no revisada.
+- **CO-2 (ADR 0061):** el panel de test del Continuo líquido tiene ≈ 42 empresas por fecha y un 68,6 % de filas son miembros del IBEX: no es evidencia independiente del IBEX. Las deslistadas sin precio faltan, así que `y_cs` (mediana del universo líquido) y los resultados llevan "sesgo de supervivencia reforzado". El hash del Continuo cuenta en el presupuesto acumulado de cada horizonte.
 
 ## Interim de fundamentales (FS-2, ADR 0055)
 - **Reexpresiones solo posteriores al primer informe.** Las versiones salen de las cifras comparativas del informe siguiente. El IPP lista una presentación por semestre y no se puede afirmar que un `nreg` no sustituya a uno anterior: la "primera versión" puede ser ya una reexpresión (V2 sigue abierta). Una reexpresión no recogida por el comparativo (p. ej. un periodo sin informe posterior) no se detecta.

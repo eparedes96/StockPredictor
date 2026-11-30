@@ -177,3 +177,10 @@ def test_expired_form_state_is_renewed_once(tmp_path):
 def test_split_fiscal_year_label():
     page = DETAIL.decode().replace(">2025</span>", ">2025-2026</span>")
     assert cp.parse_detail(page).fiscal_year == 2025
+
+
+def test_empty_xbrl_body_is_a_definitive_source_defect(tmp_path):
+    s = ci.download_snapshot(tmp_path, "t", make_client(Site(xbrl=b"")), max_issuers=1)
+    assert s.failed == 0 and s.ok == 0
+    docs = ci.read_csv(ci.snapshot_dir(tmp_path, "t") / "documents.csv")
+    assert {d["xbrl_status"] for d in docs if d["detail_status"] == "ok"} == {"empty_xbrl"}

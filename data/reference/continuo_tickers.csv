@@ -1,0 +1,123 @@
+company_id,yahoo_ticker,bolsamania_slug,bolsamania_name,in_ibex_history,ticker_source
+es_acciona,ANA.MC,ACCIONA,Acciona,true,yahoo_search
+es_acerinox,ACX.MC,ACERINOX,Acerinox,true,yahoo_search
+es_acs,ACS.MC,ACS,ACS,true,yahoo_search
+es_adolfo_dominguez,ADZ.MC,ADOLFO-DOMINGUEZ,Adolfo Dominguez,false,yahoo_search
+es_aedas_homes,AEDAS.MC,AEDAS-HOMES,Aedas Home,false,yahoo_search
+es_aena,AENA.MC,AENA,Aena,true,yahoo_search
+es_airbus_br,AIR.MC,AIRBUS-BR,Airbus,false,yahoo_search
+es_airt_intell_str,AI.MC,AIRT-INTELL-STR,Airtificial,false,yahoo_search
+es_alantra_part,ALNT.MC,ALANTRA-PART,Alantra Partners,false,yahoo_search
+es_almirall,ALM.MC,ALMIRALL,Almirall,true,yahoo_search
+es_amadeus_it,AMS.MC,AMADEUS-IT-GRP-BR-A,Amadeus-A,true,manual_candidate
+es_amper,AMP.MC,AMPER,Amper,true,yahoo_search
+es_amrest,EAT.MC,AMREST,Amrest,false,yahoo_search
+es_aperam,APAM.MC,APERAM,Aperam,false,yahoo_search
+es_arcelormittal,MTS.MC,ARCELORMITTAL,Arcelormittal,true,yahoo_search
+es_arteche_lantegi,ART.MC,ARTECHE-LANTEGI,ARTECHE LANTEGI,false,yahoo_search
+es_atresmedia,A3M.MC,ATRESMEDIA,Atresmedia,false,yahoo_search
+es_atrys_health,ATRY.MC,ATRYS-HEALTH,ATRYS HEALTH,false,yahoo_search
+es_audax_renov,ADX.MC,AUDAX-RENOV,Audax Renovables,false,yahoo_search
+es_azkoyen,AZK.MC,AZKOYEN,Azkoyen,false,yahoo_search
+es_banco_sabadell,SAB.MC,BANCO-SABADELL,Banco Sabadell,true,manual_candidate
+es_santander,SAN.MC,BANCO-SANTANDER,Banco Santander,true,yahoo_search
+es_bankinter,BKT.MC,BANKINTER,Bankinter,true,yahoo_search
+es_bbva,BBVA.MC,BBVA,BBVA,true,yahoo_search
+es_berkeley_energia,BKY.MC,BERKELEY-ENERGIA,Berkeley energía,false,manual_candidate
+es_bodegas_riojanas,RIO.MC,BODEGAS-RIOJANAS,Bodegas Riojanas,false,yahoo_search
+es_caixabank,CABK.MC,CAIXABANK,Caixabank,true,yahoo_search
+es_cam,CAM.MC,CAM,CAM,false,manual_candidate
+es_cellnex,CLNX.MC,CELLNEX-TELECOM,Cellnex,true,yahoo_search
+es_cevasa,CVA.MC,CEVASA,Cevasa,false,manual_candidate
+es_cie_automotive,CIE.MC,CIE-AUTOMOTIVE,CIE Automotive,true,yahoo_search
+es_cirsa_enterpris,CIRSA.MC,CIRSA-ENTERPRIS,CIRSA ENTERPRIS,false,yahoo_search
+es_cleop,CLEO.MC,CLEOP,Cleop,false,manual_candidate
+es_clinica_baviera,CBAV.MC,CLINICA-BAVIERA,Clínica Baviera,false,manual_candidate
+es_coca_cola_eupac,CCEP.MC,COCA-COLA-EUPAC,COCA-COLA EUPAC,false,manual_candidate
+es_colonial,COL.MC,COLONIAL-SFL,COLONIAL SFL,true,yahoo_search
+es_constr_auxiliar,CAF.MC,CONSTR-AUXILIAR,CAF,false,yahoo_search
+es_cox_infra_group,COXG.MC,COX-INFRA-GROUP,COX INFRA GROUP,false,yahoo_search
+es_acciona_energia,ANE.MC,ACCIONA-ENERGIA,Acciona Energía,true,manual_candidate
+es_deoleo,OLE.MC,DEOLEO,Deoleo,false,yahoo_search
+es_desa,DESA.MC,DESA,DESA,false,manual_candidate
+es_dia,DIA.MC,DIA,Dia,true,manual_candidate
+es_digi_spain_tele,DIGIS.MC,DIGI-SPAIN-TELE,DIGI SPAIN TELE,false,yahoo_search
+es_duro_felguera,MDF.MC,DURO-FELGUERA,Duro Felguera,false,yahoo_search
+es_ebro_foods,EBRO.MC,EBRO-FOODS,Ebro Foods,true,yahoo_search
+es_ecoener,ENER.MC,ECOENER,ECOENER,false,yahoo_search
+es_edreams_odigeo,EDR.MC,EDREAMS-ODIGEO,Edreams Odigeo,false,yahoo_search
+es_elecnor,ENO.MC,ELECNOR,Elecnor,false,yahoo_search
+es_enagas,ENG.MC,ENAGAS,Enagas,true,yahoo_search
+es_ence,ENC.MC,ENCE-ENERGIA,Ence Energía,true,manual_candidate
+es_endesa,ELE.MC,ENDESA,Endesa,true,yahoo_search
+es_ercros,ECR.MC,ERCROS,Ercros,false,manual_candidate
+es_faes_farma,FAE.MC,FAES-FARMA,Faes Farma,false,yahoo_search
+es_ferrovial,FER.MC,FERROVIAL-SE,Ferrovial SE,true,manual_candidate
+es_fluidra,FDR.MC,FLUIDRA,Fluidra,true,yahoo_search
+es_fcc,FCC.MC,FOMENTO-CONSTR,FCC,true,manual_candidate
+es_gam,GAM.MC,GAM,GAM,false,manual_candidate
+es_gestamp_autom,GEST.MC,GESTAMP-AUTOM,Gestamp Automoción,false,manual_candidate
+es_global_dominion,DOM.MC,GLOBAL-DOMINION,Global Dominion,false,yahoo_search
+es_grenergy_renovab,GRE.MC,GRENERGY-RENOVAB,Grenergy Renovables,false,yahoo_search
+es_grifols_pref_b_,GRF-P.MC,GRIFOLS-PREF-B-,Grifols-B,false,manual_candidate
+es_grifols,GRF.MC,GRIFOLS-A,Grifols-A,true,manual_candidate
+es_grp_empr_s_jose,GSJ.MC,GRP-EMPR-S-JOSE,Grupo Emp. San José,false,yahoo_search
+es_grupo_ezentis,EZE.MC,GRUPO-EZENTIS,Grupo Ezentis,false,yahoo_search
+es_hbx_grp_intl,HBX.MC,HBX-GRP-INTL,HBX GRP INTL,false,manual_candidate
+es_iberdrola,IBE.MC,IBERDROLA,Iberdrola,true,yahoo_search
+es_iberpapel,IBG.MC,IBERPAPEL,Iberpapel,false,yahoo_search
+es_inditex,ITX.MC,INDITEX,Inditex,true,manual_candidate
+es_indra,IDR.MC,INDRA-SISTEMAS-BR-A,Indra-A,true,manual_candidate
+es_inmobiliaria_sur,ISUR.MC,INMOBILIARIA-SUR,Inmobiliaria Sur,false,manual_candidate
+es_inmocemento,IMC.MC,INMOCEMENTO,INMOCEMENTO,false,yahoo_search
+es_innov_solut_eco,ISE.MC,INNOV-SOLUT-ECO,INNOV SOLUT ECO,false,manual_candidate
+es_iag,IAG.MC,INTL-CONS-AIR,IAG,true,yahoo_search
+es_izertis,IZER.MC,IZERTIS,IZERTIS,false,yahoo_search
+es_labreig_jofre,RJF.MC,LABREIG-JOFRE,Tab. Reig Jofre,false,manual_candidate
+es_rovi,ROVI.MC,LABOR-FARMAC-R,Laboratorios Rovi,true,manual_candidate
+es_libertas_7_841635,LIB.MC,LIBERTAS-7-841635,LIBERTAS 7,false,yahoo_search
+es_linea_directa,LDA.MC,LINEA-DIRECTA,Línea Directa,false,manual_candidate
+es_lingotes_especia,LGT.MC,LINGOTES-ESPECIA,Lingotes Especiales,false,yahoo_search
+es_logista,LOG.MC,LOGISTA-INTEGRAL,LOGISTA INTEGRAL,true,yahoo_search
+es_mapfre,MAP.MC,MAPFRE,Mapfre,true,manual_candidate
+es_melia,MEL.MC,MELIA-HOTELS,Melia Hotels,true,yahoo_search
+es_merlin,MRL.MC,MERLIN-PROP,Merlin Prop.,true,yahoo_search
+es_metrovacesa,MVC.MC,METROVACESA,Metrovacesa,false,yahoo_search
+es_mfe_media_rg_a,MFEA.MC,MFE-MEDIA-RG-A,MFE-MEDIA RG-A,false,manual_candidate
+es_miquel_y_costas,MCM.MC,MIQUEL-Y-COSTAS,Miquel y Costas,false,manual_candidate
+es_montebalito,MTB.MC,MONTEBALITO,Montebalito,false,yahoo_search
+es_gas_natural,NTGY.MC,NATURGY-GRP,Naturgy,true,yahoo_search
+es_naturhouse_healt,NTH.MC,NATURHOUSE-HEALT,Naturhouse,false,yahoo_search
+es_neinor_homes,HOME.MC,NEINOR-HOMES,Neinor Homes,false,yahoo_search
+es_nicolas_correa,NEA.MC,NICOLAS-CORREA,Nicolas Correa,false,yahoo_search
+es_nueva_expr_text,NXT.MC,NUEVA-EXPR-TEXT,Nextil,false,manual_candidate
+es_nyesa_valores,NYE.MC,NYESA-VALORES,Nyesa valores,false,yahoo_search
+es_ohl,OHLA.MC,OHLA,OHLA,true,yahoo_search
+es_oryzon_genomics,ORY.MC,ORYZON-GENOMICS,Oryzon Genomics,false,yahoo_search
+es_pescanova,PVA.MC,PESCANOVA,Pescanova,false,yahoo_search
+es_pharmamar,PHM.MC,PHARMA-MAR,PharmaMar,true,manual_candidate
+es_prim,PRM.MC,PRIM,Prim,false,manual_candidate
+es_prisa,PRS.MC,PRISA,PRISA,true,manual_candidate
+es_prosegur,PSG.MC,PROSEGUR,Prosegur,false,yahoo_search
+es_prosegur_cash,CASH.MC,PROSEGUR-CASH,Prosegur Cash,false,yahoo_search
+es_puig,PUIG.MC,PUIG-BRANDS-B,PUIG BRANDS B,true,manual_candidate
+es_realia_business,RLIA.MC,REALIA-BUSINESS,Realia Business,false,yahoo_search
+es_redeia,RED.MC,REDEIA-CORP,REDEIA CORP,true,yahoo_search
+es_renta_4_banco,R4.MC,RENTA-4-BANCO,Renta 4 Banco,false,yahoo_search
+es_renta_corporacio,REN.MC,RENTA-CORPORACIO,Renta Corporación,false,manual_candidate
+es_repsol,REP.MC,REPSOL,Repsol,true,yahoo_search
+es_sacyr,SCYR.MC,SACYR,Sacyr,true,yahoo_search
+es_solaria,SLR.MC,SOLARIA-ENERGIA,Solaria Energía,true,manual_candidate
+es_soltec_powr_br_unty,SOL.MC,SOLTEC-POWR-BR-UNTY,SOLTEC POWR BR-UNTY,false,manual_candidate
+es_squirrel_media,SQRL.MC,SQUIRREL-MEDIA,SQUIRREL MEDIA,false,yahoo_search
+es_talgo,TLGO.MC,TALGO,Talgo,false,yahoo_search
+es_tecnicas_reunidas,TRE.MC,TECNICAS-REUNIDA,Técnicas Reunidas,true,manual_candidate
+es_telefonica,TEF.MC,TELEFONICA,Telefónica,true,manual_candidate
+es_tsk_electron,TSK.MC,TSK-ELECTRON,TSK ELECTRON,false,yahoo_search
+es_tubacex,TUB.MC,TUBACEX,Tubacex,true,yahoo_search
+es_tubos_reunidos,TRG.MC,TUBOS-REUNIDOS,Tubos Reunidos,false,manual_candidate
+es_unicaja,UNI.MC,UNICAJA-BANCO,Unicaja Banco,true,yahoo_search
+es_urbas_grupo_fin,URB.MC,URBAS-GRUPO-FIN,Urbas Grupo Fin.,false,manual_candidate
+es_vidrala,VID.MC,VIDRALA,Vidrala,false,yahoo_search
+es_viscofan,VIS.MC,VISCOFAN,Viscofan,true,yahoo_search
+es_vocento,VOC.MC,VOCENTO,Vocento,false,yahoo_search

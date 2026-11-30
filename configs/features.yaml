@@ -1,0 +1,34 @@
+# Features. Cantidades numericas: ver preregistered.yaml.
+normalization:
+  default: rank                 # ADR 0024: rango transversal por fecha en [-0.5, 0.5], sin estado por fold
+  range: [-0.5, 0.5]
+  ablation: robust_z            # z robusta tras winsorizing [1, 99] ajustado con el train de cada fold
+winsorize_pct: [1, 99]          # solo para la ablacion
+null_policy: {}                 # por variable
+is_financial_column: is_financial   # ADR 0025: explicita; los not_applicable no hacen de variable de sector
+roic_tax_bounds: [0.0, 0.35]    # con fallback a tasa legal (pendiente de verificar)
+blocks_off_by_default: [macro, fx, index_return, sector]   # macro, FX e indice, ademas, fuera del modelo transversal (ADR 0029)
+ablations: [no_days_since_report, no_valuation, robust_z, no_sector]
+
+# Features tecnicas (CV-3, ADR 0041). Todas sobre adj_close hasta el cierre de t; ventanas finitas en
+# sesiones. Cobertura minima de ventana: window_min_coverage de preregistered.yaml (0,80); los
+# retornos de puntos extremos (return, momentum) no tienen ventana interna: exigen ambos precios.
+# Nulos: se mantienen nulos (no aplica = sin historia suficiente o hueco de precio); la imputacion
+# de los modelos lineales es la mediana del train de cada fold (CV-8). Normalizacion: rank.
+technical:
+  inputs: [adj_close]
+  applies_to_price_quality: [adj_only, raw_verified]   # filas con adj_close; split_only y close_only quedan nulas
+  not_in_this_phase: [beta_252, rsi, macd, volume]     # beta necesita indice; Bolsamania no trae volumen
+  features:
+    ret_21d:       {kind: return,   window: 21,  null_policy: nan_if_missing, normalization: rank}
+    ret_63d:       {kind: return,   window: 63,  null_policy: nan_if_missing, normalization: rank}
+    ret_126d:      {kind: return,   window: 126, null_policy: nan_if_missing, normalization: rank}
+    momentum_12_1: {kind: momentum, window: 252, skip: 21, null_policy: nan_if_missing, normalization: rank}
+    vol_20:        {kind: vol,      window: 20,  null_policy: nan_if_short_window, normalization: rank}
+    vol_60:        {kind: vol,      window: 60,  null_policy: nan_if_short_window, normalization: rank}
+    dist_ma_50:    {kind: dist_ma,  window: 50,  null_policy: nan_if_short_window, normalization: rank}
+    dist_ma_200:   {kind: dist_ma,  window: 200, null_policy: nan_if_short_window, normalization: rank}
+baselines:   # features/baselines.py; derivadas de las tecnicas
+  momentum_12_1: momentum_12_1
+  reversal_1m: "-ret_21d"
+  low_vol_60: "-vol_60"

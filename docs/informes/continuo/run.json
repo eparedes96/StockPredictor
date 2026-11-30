@@ -1,0 +1,9 @@
+{
+  "snapshots": {
+    "2026-11-26": "d7e2fb40aee2707573ee4b26a5f4f8b0af287a1c7847d170b808aaffa76939c7",
+    "continuo-2026-11-29": "7fefda3a313f71f5108fcac8caf24327510c417907b7c6e212da68f906dcd7d1"
+  },
+  "prices_from": "2000-01-03",
+  "data_end": "2026-11-27",
+  "commit": "99f6252c57c4eebcdd858d30fb0b2eb96753f5f4"
+}

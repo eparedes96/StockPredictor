@@ -1,0 +1,14 @@
+type: log_return_cross_sectional # ADR 0029: y_cs = y - mediana por fecha del universo elegible
+price_column: price_for_returns  # adj_close, o close_raw con eventos confirmados (ADR 0006)
+entry: close_t_plus_1
+return_currency: local           # ADR 0012; EUR solo como diagnostico
+gross_return: true               # el retorno neto de costes es solo diagnostico (ADR 0028)
+stored_columns: [y, y_med, y_cs]
+market_component:                # se evalua aparte, sin pretension de poder predictivo
+  method: expanding_mean_of_y_med
+  only_matured_labels: true      # label_end_date <= t
+excluded_from_cross_sectional_model: [macro, fx, index_return]   # solo un submodelo de mercado futuro, no candidato
+diagnostics: [absolute_return, excess_over_index]
+price_kind_priority: [adj_close, close_split_adjusted, close_raw]   # ADR 0040: un solo tipo en los dos extremos; los dos ultimos -> target_close_only
+unconfirmed_close_jump: null_target_if_close_based                   # ADR 0040
+min_names_per_date: null  # el valor lo pasa el consumidor (CV-5 usa min_eligible_names_per_date; P1-0, 1)

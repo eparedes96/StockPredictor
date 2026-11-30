@@ -1,0 +1,786 @@
+"""Punto de entrada de terminal. Cada etapa del pipeline es un subcomando (ADR 0015)."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import logging
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+from stockpredictor import __version__
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="stockpredictor",
+        description="Predicción de retorno absoluto a N días (investigación cuantitativa).",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command")
+
+    ext = sub.add_parser(
+        "extract-prices-yahoo",
+        help="Descarga los precios diarios de Yahoo de las empresas del IBEX 35 a data/raw.",
+    )
+    ext.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
+    ext.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    ext.add_argument("--tickers", nargs="+", help="solo estos tickers o company_id")
+    ext.add_argument("--limit", type=int, help="solo los N primeros (pruebas)")
+    ext.add_argument("--min-interval", type=float, default=2.0, help="segundos entre peticiones")
+    ext.add_argument("--max-retries", type=int, default=4)
+    ext.add_argument("--dry-run", action="store_true", help="lista lo que se pediría y sale")
+
+    rep = sub.add_parser(
+        "report-prices-yahoo",
+        help="Tablas Parquet e informe de cobertura de una instantánea (sin red).",
+    )
+    rep.add_argument("--snapshot", required=True)
+    rep.add_argument("--compare", help="otra instantánea para la regresión de retornos")
+    rep.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    rep.add_argument(
+        "--as-of", type=dt.date.fromisoformat, help="fecha de la descarga (AAAA-MM-DD)"
+    )
+
+    bol = sub.add_parser(
+        "extract-prices-bolsamania",
+        help="Descarga el Close real de Bolsamanía (huecos de Yahoo y comparación) a data/raw.",
+    )
+    bol.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
+    bol.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    bol.add_argument(
+        "--group",
+        choices=["gap_fill", "comparison", "all"],
+        default="gap_fill",
+        help="gap_fill: empresas sin datos en Yahoo; comparison: empresas con las dos series",
+    )
+    bol.add_argument("--only", nargs="+", help="solo estos company_id o slugs")
+    bol.add_argument("--comparison-end", type=dt.date.fromisoformat, default=dt.date(2014, 12, 31))
+    bol.add_argument("--min-interval", type=float, default=2.0, help="segundos entre peticiones")
+    bol.add_argument("--max-retries", type=int, default=4)
+    bol.add_argument("--dry-run", action="store_true", help="lista los trabajos y sale")
+
+    brep = sub.add_parser(
+        "report-prices-bolsamania",
+        help="Tabla Parquet, cobertura y diagnóstico del cociente real/Yahoo (sin red).",
+    )
+    brep.add_argument("--snapshot", required=True)
+    brep.add_argument("--yahoo-snapshot", required=True, help="instantánea de Yahoo a comparar")
+    brep.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    brep.add_argument("--yahoo-raw-dir", type=Path, help="raw de Yahoo si es otro directorio")
+    brep.add_argument("--as-of", type=dt.date.fromisoformat, help="fecha de la descarga")
+    brep.add_argument("--comparison-end", type=dt.date.fromisoformat, default=dt.date(2014, 12, 31))
+
+    p10 = sub.add_parser(
+        "report-p1-0",
+        help="Informe P1-0: N_eff, error típico del RankIC, MDE y permutación solo con precios.",
+    )
+    p10.add_argument("--snapshot", required=True, help="instantánea de Yahoo con tablas Parquet")
+    p10.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    p10.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "p1_0")
+    p10.add_argument("--permutations", type=int, default=1000)
+    p10.add_argument("--seed", type=int, default=20261126)
+    exc = sub.add_parser(
+        "extract-prices-continuo",
+        help="Descarga de Yahoo los precios de los nombres del Mercado Continuo que no están en "
+        "el historial del IBEX (data/reference/continuo_tickers.csv) y construye las tablas.",
+    )
+    exc.add_argument("--snapshot", required=True)
+    exc.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    exc.add_argument("--min-interval", type=float, default=2.0)
+    exc.add_argument("--max-retries", type=int, default=4)
+    rc = sub.add_parser(
+        "report-continuo",
+        help="Informe de ganancia de potencia al ampliar el IBEX al Mercado Continuo (ADR 0036).",
+    )
+    rc.add_argument("--ibex-snapshot", required=True)
+    rc.add_argument("--continuo-snapshot", required=True)
+    rc.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    rc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "continuo")
+    rc.add_argument("--permutations", type=int, default=1000)
+    rc.add_argument("--seed", type=int, default=20261126)
+    bip = sub.add_parser(
+        "build-interim-prices",
+        help="Une Yahoo y Bolsamanía en data/interim/prices/<hash>/ con contrato validado (CV-1).",
+    )
+    bip.add_argument(
+        "--yahoo-snapshot", action="append", required=True, help="repetible; la última manda"
+    )
+    bip.add_argument("--bolsamania-snapshot", help="instantánea de Bolsamanía (opcional)")
+    bip.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    bip.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
+    bip.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    fc = sub.add_parser(
+        "report-features-coverage",
+        help="Informe de cobertura de las features técnicas sobre el interim de precios (CV-3).",
+    )
+    fc.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    fc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "cv3")
+    bd = sub.add_parser(
+        "build-dataset",
+        help="Ensambla el dataset (empresa, fecha de decisión) de un horizonte (CV-5).",
+    )
+    bd.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    bd.add_argument("--horizon", type=int, required=True, help="N en días naturales (90, 365)")
+    bd.add_argument(
+        "--frequency", choices=["weekly", "monthly"], help="por defecto, horizons.yaml (ADR 0026)"
+    )
+    bd.add_argument("--universe", default="ibex35")
+    bd.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    bd.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    te = sub.add_parser(
+        "train-eval",
+        help="Ridge walk-forward y baselines de un horizonte, con registro de run (CV-8).",
+    )
+    te.add_argument("--horizon", type=int, required=True, help="N en días naturales (90, 365)")
+    te.add_argument("--dataset-dir", type=Path, help="data/datasets/<universo>/h<N>/<hash>")
+    te.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    te.add_argument(
+        "--ablation", choices=["robust_z", "no_close_only"], help="ablación pre-registrada"
+    )
+    te.add_argument(
+        "--candidate",
+        choices=["ridge_rank_8f", "lightgbm_fixed_smoke"],
+        default="ridge_rank_8f",
+        help="lightgbm_fixed_smoke: prueba de interfaz de CV-9 (hiperparámetros fijos)",
+    )
+    te.add_argument("--universe", default="ibex35")
+    te.add_argument("--permutations", type=int, default=1000)
+    te.add_argument("--bootstrap", type=int, default=2000)
+    te.add_argument("--no-register", action="store_true", help="no registra challenger")
+    te.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    te.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
+    te.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    bk = sub.add_parser(
+        "backtest",
+        help="Backtest con costes y liquidez sobre un run de CV-8 (CV-10, ADR 0047).",
+    )
+    bk.add_argument(
+        "--cv8-run-dir",
+        type=Path,
+        required=True,
+        help="experiments/cv8_*/ (con predictions.parquet)",
+    )
+    bk.add_argument("--dataset-dir", type=Path, required=True)
+    bk.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    bk.add_argument("--universe", default="ibex35")
+    bk.add_argument("--bootstrap", type=int, default=2000)
+    bk.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    rv = sub.add_parser(
+        "report-vertical-cut",
+        help="Informe del corte vertical (CV-11): diagnósticos sobre los runs ya hechos.",
+    )
+    rv.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    rv.add_argument("--universe", default="ibex35")
+    rv.add_argument("--horizons", type=int, nargs="+", default=[90, 365])
+    rv.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    rv.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    rv.add_argument("--archive-dir", type=Path, default=REPO_ROOT / "data" / "predictions")
+    rv.add_argument(
+        "--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "corte_vertical"
+    )
+    rv.add_argument("--bootstrap", type=int, default=2000)
+    rp = sub.add_parser(
+        "refresh-prices",
+        help="Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
+        "de predicciones (CV-4). 429 = parada, salida 2 y sin interim.",
+    )
+    rp.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
+    rp.add_argument(
+        "--base-snapshot",
+        action="append",
+        default=[],
+        help="instantánea(s) anteriores de Yahoo con las empresas que ya no se descargan; "
+        "repetible; la nueva manda",
+    )
+    rp.add_argument("--bolsamania-snapshot", help="instantánea de Bolsamanía (opcional)")
+    rp.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    rp.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
+    rp.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    rp.add_argument("--min-interval", type=float, help="segundos entre peticiones (configs)")
+    rp.add_argument("--max-retries", type=int, default=4)
+    pb = sub.add_parser(
+        "predict-baselines",
+        help="Archiva las predicciones de los baselines (momentum 12-1, reversión 1m, baja "
+        "volatilidad 60 y componente de mercado) para la sesión <= as-of (CV-4).",
+    )
+    pb.add_argument(
+        "--as-of", type=dt.date.fromisoformat, help="AAAA-MM-DD (por defecto, hoy en Madrid)"
+    )
+    pb.add_argument("--interim-dir", type=Path, help="data/interim/prices/<hash> (def.: el último)")
+    pb.add_argument("--archive-dir", type=Path, default=REPO_ROOT / "data" / "predictions")
+    pb.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
+    pb.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
+    pb.add_argument("--interim-root", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
+    return parser
+
+
+def _setup_logging(logfile: Path | None) -> None:
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stderr)]
+    if logfile:
+        logfile.parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(logging.FileHandler(logfile, encoding="utf8"))
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        handlers=handlers,
+        force=True,
+    )
+
+
+def session_may_be_open(now: dt.datetime | None = None) -> bool:
+    """¿Está (o puede estar) abierta la sesión de Madrid? Lunes a viernes, 08:55 a 17:40 locales."""
+    from zoneinfo import ZoneInfo
+
+    local = (now or dt.datetime.now(dt.UTC)).astimezone(ZoneInfo("Europe/Madrid"))
+    minutes = local.hour * 60 + local.minute
+    return local.weekday() < 5 and 8 * 60 + 55 <= minutes <= 17 * 60 + 40
+
+
+def _cmd_extract(args: argparse.Namespace) -> int:
+    from stockpredictor.extraction import yahoo, yahoo_tickers
+
+    snapshot = args.snapshot or dt.datetime.now(dt.UTC).date().isoformat()
+    sdir = yahoo.snapshot_dir(args.raw_dir, snapshot)
+    _setup_logging(None if args.dry_run else sdir / "run.log")
+    table = yahoo_tickers.load_ticker_table()
+    windows = yahoo_tickers.membership_windows()
+    targets, no_ticker = yahoo_tickers.select_targets(
+        table, windows, set(args.tickers) if args.tickers else None
+    )
+    if args.limit:
+        targets = targets[: args.limit]
+    log = logging.getLogger("stockpredictor.cli")
+    if session_may_be_open():
+        log.warning(
+            "La Bolsa de Madrid puede estar abierta: Yahoo entrega la barra del día en curso "
+            "sin cerrar. Mejor lanzar después de las 18:00 (hora de Madrid)."
+        )
+    log.info(
+        "instantánea %s: %d tickers (%d empresas sin ticker conocido) -> %s",
+        snapshot, len(targets), no_ticker.height, sdir,
+    )  # fmt: skip
+    if args.dry_run:
+        for t in targets:
+            print(f"{t.ticker}\t{t.company_id}")
+        return 0
+    client = yahoo.YahooClient(
+        settings=yahoo.YahooSettings(min_interval=args.min_interval, max_retries=args.max_retries)
+    )
+    try:
+        summary = yahoo.download_snapshot(targets, args.raw_dir, snapshot, client)
+    except yahoo.RunAborted as exc:
+        log.error("%s", exc)
+        return 2
+    log.info(
+        "terminado: %d pedidos, %d en caché, %d ok, %d 404, %d fallos",
+        summary.requested, summary.cached, summary.ok, summary.not_found, summary.failed,
+    )  # fmt: skip
+    return 0 if summary.failed == 0 else 1
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    from stockpredictor.extraction import yahoo, yahoo_report, yahoo_tables, yahoo_tickers
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    info = yahoo_tables.build_tables(args.raw_dir, args.snapshot)
+    log.info("tablas: %s", info)
+    as_of = args.as_of or dt.date.today()
+    table = yahoo_tickers.load_ticker_table()
+    windows = yahoo_tickers.membership_windows(today=as_of)
+    cov, no_ticker, summary = yahoo_report.coverage(
+        args.raw_dir, args.snapshot, table, windows, as_of=as_of
+    )
+    compare = None
+    if args.compare:
+        yahoo_tables.build_tables(args.raw_dir, args.compare)
+        per, csum = yahoo_report.compare_snapshots(args.raw_dir, args.compare, args.snapshot)
+        compare = (args.compare, per, csum)
+        per.write_csv(yahoo.snapshot_dir(args.raw_dir, args.snapshot) / "regression.csv")
+    sdir = yahoo.snapshot_dir(args.raw_dir, args.snapshot)
+    cov.write_csv(sdir / "coverage.csv")
+    import polars as pl
+
+    prices = pl.read_parquet(sdir / yahoo_tables.PRICES_FILE)
+    by_year = yahoo_report.member_coverage_by_year(prices, last_year=as_of.year)
+    by_year.write_csv(sdir / "member_coverage_by_year.csv")
+    md = yahoo_report.render_markdown(args.snapshot, cov, no_ticker, summary, compare, by_year)
+    (sdir / "coverage_report.md").write_text(md, encoding="utf8")
+    print(md)
+    return 0
+
+
+def _cmd_extract_bolsamania(args: argparse.Namespace) -> int:
+    from stockpredictor.extraction import bolsamania as bm
+    from stockpredictor.extraction import bolsamania_slugs as bs
+    from stockpredictor.extraction import yahoo_tickers
+
+    snapshot = args.snapshot or dt.datetime.now(dt.UTC).date().isoformat()
+    sdir = bm.snapshot_dir(args.raw_dir, snapshot)
+    _setup_logging(None if args.dry_run else sdir / "run.log")
+    log = logging.getLogger("stockpredictor.cli")
+    as_of = dt.datetime.now(dt.UTC).date()
+    purposes = {"gap_fill", "comparison"} if args.group == "all" else {args.group}
+    jobs, skipped = bs.select_jobs(
+        bs.load_slug_table(),
+        yahoo_tickers.membership_windows(today=as_of),
+        purposes=purposes,
+        as_of=as_of,
+        comparison_end=args.comparison_end,
+        only=set(args.only) if args.only else None,
+    )
+    log.info(
+        "instantánea %s: %d trabajos, %d omitidos -> %s", snapshot, len(jobs), len(skipped), sdir
+    )
+    for cid, why in skipped:
+        log.info("omitida %s: %s", cid, why)
+    if args.dry_run:
+        for j in jobs:
+            print(f"{j.company_id}\t{j.slug}\t{j.start}\t{j.end}\t{j.purpose}")
+        return 0
+    client = bm.BolsamaniaClient(
+        settings=bm.BolsamaniaSettings(min_interval=args.min_interval, max_retries=args.max_retries)
+    )
+    try:
+        summary = bm.download_snapshot(jobs, args.raw_dir, snapshot, client)
+    except bm.RunAborted as exc:
+        log.error("%s", exc)
+        return 2
+    log.info(
+        "terminado: %d pedidos, %d en caché, %d ok, %d vacíos, %d partidos, %d slug inexistente, "
+        "%d sin históricos, %d fallos",
+        summary.requested, summary.cached, summary.ok, summary.empty, summary.split,
+        summary.slug_not_found, summary.no_history, summary.failed,
+    )  # fmt: skip
+    return 0 if summary.failed == 0 else 1
+
+
+def _cmd_report_bolsamania(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from stockpredictor.extraction import bolsamania as bm
+    from stockpredictor.extraction import bolsamania_report as br
+    from stockpredictor.extraction import bolsamania_slugs as bs
+    from stockpredictor.extraction import yahoo, yahoo_tickers
+    from stockpredictor.extraction.bolsamania_tables import build_tables
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    info = build_tables(args.raw_dir, args.snapshot)
+    log.info("tablas: %s", info)
+    as_of = args.as_of or dt.date.today()
+    sdir = bm.snapshot_dir(args.raw_dir, args.snapshot)
+    bolsa = br.load_prices(sdir)
+    ydir = yahoo.snapshot_dir(args.yahoo_raw_dir or args.raw_dir, args.yahoo_snapshot)
+    yprices = pl.read_parquet(ydir / "prices.parquet")
+    windows = yahoo_tickers.membership_windows(today=as_of)
+    slugs = bs.load_slug_table()
+    jobs = slugs.select("company_id", pl.col("bolsamania_slug").alias("slug"), "purpose")
+    jobs = jobs.filter(pl.col("company_id").is_in(windows["company_id"].to_list()))
+    cov = br.coverage(bolsa, windows, sdir, jobs, as_of=as_of)
+    gap = bolsa.filter(
+        pl.col("company_id").is_in(slugs.filter(pl.col("purpose") == "gap_fill")["company_id"])
+    )
+    by_year = br.coverage_by_year_before_after(yprices, gap, last_year=as_of.year)
+    yevents = pl.read_parquet(ydir / "events.parquet").filter(pl.col("event_type") == "split")
+    summary, steps = br.ratio_diagnostic(
+        bolsa.filter(pl.col("date") <= args.comparison_end), yprices, yevents
+    )
+    cov.write_csv(sdir / "coverage.csv")
+    by_year.write_csv(sdir / "member_coverage_by_year.csv")
+    summary.write_csv(sdir / "ratio_summary.csv")
+    steps.write_csv(sdir / "ratio_steps.csv")
+    md = br.render_markdown(args.snapshot, cov, by_year, (summary, steps, args.yahoo_snapshot))
+    (sdir / "coverage_report.md").write_text(md, encoding="utf8")
+    print(md)
+    return 0
+
+
+def _cmd_report_p1_0(args: argparse.Namespace) -> int:
+    from stockpredictor.evaluation import p1_0
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    prices, sha = p1_0.load_prices_verified(args.raw_dir, args.snapshot)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    params = p1_0.Params.from_configs(n_perm=args.permutations, seed=args.seed)
+    meta = {"snapshot_id": args.snapshot, "prices_sha256": sha}
+    res = p1_0.run(prices, intervals, membership.prices_from(), params, meta)
+    p1_0.write_outputs(res, args.out_dir)
+    log.info("informe en %s", args.out_dir / "informe.md")
+    print(res.summary)
+    return 0
+
+
+def _cmd_extract_continuo(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from stockpredictor.extraction import yahoo, yahoo_tables
+
+    sdir = yahoo.snapshot_dir(args.raw_dir, args.snapshot)
+    _setup_logging(sdir / "run.log")
+    table = pl.read_csv(REPO_ROOT / "data" / "reference" / "continuo_tickers.csv").filter(
+        ~pl.col("in_ibex_history")
+    )
+    targets = [
+        yahoo.Target(ticker=t, company_id=c)
+        for t, c in zip(table["yahoo_ticker"], table["company_id"], strict=True)
+    ]
+    client = yahoo.YahooClient(
+        settings=yahoo.YahooSettings(min_interval=args.min_interval, max_retries=args.max_retries)
+    )
+    try:
+        summary = yahoo.download_snapshot(targets, args.raw_dir, args.snapshot, client)
+    except yahoo.RunAborted as exc:
+        logging.getLogger("stockpredictor.cli").error("%s", exc)
+        return 2
+    yahoo_tables.build_tables(args.raw_dir, args.snapshot)
+    print(summary)
+    return 0 if summary.failed == 0 else 1
+
+
+def _cmd_report_continuo(args: argparse.Namespace) -> int:
+    from stockpredictor.evaluation import continuo, p1_0
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    prices, shas = continuo.load_combined_prices(
+        args.raw_dir, [args.ibex_snapshot, args.continuo_snapshot]
+    )
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    params = p1_0.Params.from_configs(n_perm=args.permutations, seed=args.seed)
+    meta: dict[str, Any] = {
+        "snapshots": shas,
+        "prices_from": membership.prices_from().isoformat(),
+        "data_end": str(prices["date"].max()),
+        "commit": p1_0._git_commit(),
+    }
+    results = continuo.run_scenarios(prices, intervals, membership.prices_from(), params, meta)
+    continuo.write(results, meta, args.out_dir)
+    return 0
+
+
+def _cmd_build_interim_prices(args: argparse.Namespace) -> int:
+    import json
+    import shutil
+
+    from stockpredictor.interim import prices as ip
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    out = ip.build_interim_prices(
+        args.raw_dir, args.out_dir, args.yahoo_snapshot, args.bolsamania_snapshot
+    )
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv1_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / ip.MANIFEST_FILE, run_dir / "run.json")
+    shutil.copy(out / "quality_report.md", run_dir / "quality_report.md")
+    log.info("interim en %s; resumen en %s", out, run_dir)
+    print(json.loads((out / ip.MANIFEST_FILE).read_text(encoding="utf8"))["summary"])
+    return 0
+
+
+def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
+    import json
+
+    import polars as pl
+    import yaml
+
+    from stockpredictor.evaluation import features_coverage as fcov
+    from stockpredictor.interim import prices as ip
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    manifest = json.loads((args.interim_dir / ip.MANIFEST_FILE).read_text(encoding="utf8"))
+    prices = pl.read_parquet(args.interim_dir / ip.PRICES_FILE)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    hz = yaml.safe_load((REPO_ROOT / "configs" / "horizons.yaml").read_text(encoding="utf8"))
+    freq = {int(h): f for h, f in hz["decision_date_sampling"].items()}
+    meta = {
+        "interim_hash": manifest["interim_hash"],
+        "prices_sha256": manifest["outputs"][ip.PRICES_FILE]["sha256"],
+        "window_min_coverage": fcov.technical.window_min_coverage(),
+    }
+    cov = fcov.compute(prices, intervals, membership.prices_from(), freq, meta)
+    fcov.write(cov, args.out_dir)
+    print(cov.usable)
+    return 0
+
+
+def _cmd_build_dataset(args: argparse.Namespace) -> int:
+    import hashlib
+    import json
+    import shutil
+
+    import polars as pl
+    import yaml
+
+    from stockpredictor.dataset import assemble as asm
+    from stockpredictor.evaluation import preregistration
+    from stockpredictor.extraction.manifest import sha256_file
+    from stockpredictor.interim import prices as ip
+    from stockpredictor.transform import target
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    pre = preregistration.load_signed()
+    hz = yaml.safe_load((REPO_ROOT / "configs" / "horizons.yaml").read_text(encoding="utf8"))
+    if args.horizon not in hz["horizons_days"]:
+        log.error("horizonte %d no activo (horizons.yaml: %s)", args.horizon, hz["horizons_days"])
+        return 2
+    freq = args.frequency or hz["decision_date_sampling"][args.horizon]
+    inter = json.loads((args.interim_dir / ip.MANIFEST_FILE).read_text(encoding="utf8"))
+    prices = pl.read_parquet(args.interim_dir / ip.PRICES_FILE)
+    events = pl.read_parquet(args.interim_dir / ip.EVENTS_FILE)
+    for name in (ip.PRICES_FILE, ip.EVENTS_FILE):
+        if sha256_file(args.interim_dir / name) != inter["outputs"][name]["sha256"]:
+            log.error("%s no coincide con el manifiesto del interim", name)
+            return 2
+    intervals = membership.build_membership_intervals(
+        membership.load_events(args.universe), membership.load_code_map()
+    )
+    pfrom = membership.prices_from(args.universe)
+    min_el = int(pre["min_eligible_names_per_date"])
+    df = asm.assemble(
+        prices, intervals, pfrom, args.horizon, freq, min_el,
+        events=events, exit_events=target.load_exit_events(),
+    )  # fmt: skip
+    cfg = {
+        "horizon_days": args.horizon,
+        "frequency": freq,
+        "universe": args.universe,
+        "prices_from": pfrom.isoformat(),
+        "min_eligible_names_per_date": min_el,
+        "window_min_coverage": pre["window_min_coverage"],
+        "features": list(asm.FEATS),
+    }
+    cfg_files = {
+        n: sha256_file(REPO_ROOT / "configs" / n)
+        for n in ("features.yaml", "horizons.yaml", "preregistered.yaml", "target.yaml")
+    }
+    meta = {
+        "universe": args.universe,
+        "horizon_days": args.horizon,
+        "frequency": freq,
+        "is_test_data": False,
+        "interim_hash": inter["interim_hash"],
+        "prices_sha256": inter["outputs"][ip.PRICES_FILE]["sha256"],
+        "events_sha256": inter["outputs"][ip.EVENTS_FILE]["sha256"],
+        "config": cfg,
+        "config_sha256": cfg_files,
+        "config_hash": hashlib.sha256(
+            json.dumps([cfg, cfg_files], sort_keys=True).encode()
+        ).hexdigest()[:16],
+    }
+    by_year, _, md = asm.mask_report(df, {"horizonte": args.horizon, "frecuencia": freq, **cfg})
+    out = asm.write_dataset(df, args.out_dir / args.universe / f"h{args.horizon}", meta, md)
+    by_year.write_csv(out / "filas_por_anio.csv")
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv5_h{args.horizon}_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / asm.MANIFEST_FILE, run_dir / "run.json")
+    shutil.copy(out / "informe.md", run_dir / "informe.md")
+    log.info("dataset en %s; resumen en %s", out, run_dir)
+    print(md)
+    return 0
+
+
+def _cmd_train_eval(args: argparse.Namespace) -> int:
+    from stockpredictor.training import run as tr
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    ds_dir = args.dataset_dir
+    if ds_dir is None:  # único dataset del horizonte, si no hay ambigüedad
+        cands = sorted(
+            (args.datasets_dir / args.universe / f"h{args.horizon}").glob("*/manifest.json")
+        )
+        if len(cands) != 1:
+            log.error("indica --dataset-dir: hay %d datasets para h%d", len(cands), args.horizon)
+            return 2
+        ds_dir = cands[0].parent
+    try:
+        out = tr.run_train_eval(
+            ds_dir, args.interim_dir, args.experiments_dir, args.models_dir, args.horizon,
+            ablation=args.ablation, candidate_id=args.candidate, universe=args.universe,
+            n_perm=args.permutations, n_boot=args.bootstrap, register=not args.no_register,
+        )  # fmt: skip
+    except (tr.TrialBudgetExceeded, tr.InputMismatch) as e:
+        log.error("%s", e)
+        return 2
+    log.info("run en %s", out)
+    print((out / "informe.md").read_text(encoding="utf8"))
+    return 0
+
+
+def _cmd_backtest(args: argparse.Namespace) -> int:
+    from stockpredictor.evaluation import backtest_run as br
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    try:
+        out = br.run_backtest_cv10(
+            args.cv8_run_dir, args.dataset_dir, args.interim_dir, args.experiments_dir,
+            universe=args.universe, n_boot=args.bootstrap,
+        )  # fmt: skip
+    except br.InputMismatch as e:
+        log.error("%s", e)
+        return 2
+    log.info("backtest en %s", out)
+    print((out / "informe.md").read_text(encoding="utf8"))
+    return 0
+
+
+def _cmd_report_vertical_cut(args: argparse.Namespace) -> int:
+    import json
+
+    from stockpredictor.evaluation import reports
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    text, diag = reports.build_report(
+        args.experiments_dir, args.datasets_dir, args.interim_dir, args.archive_dir,
+        universe=args.universe, horizons=tuple(args.horizons),
+        proposal_path=args.out_dir / "propuesta_go_no_go_2.md", n_boot=args.bootstrap,
+    )  # fmt: skip
+    (args.out_dir / "informe.md").write_text(text, encoding="utf8")
+    (args.out_dir / "diagnosticos.json").write_text(
+        json.dumps(diag, indent=2, sort_keys=True, default=str), encoding="utf8"
+    )
+    log.info("informe en %s", args.out_dir / "informe.md")
+    return 0
+
+
+def _cmd_refresh_prices(args: argparse.Namespace) -> int:
+    import json
+    import shutil
+
+    import yaml
+
+    from stockpredictor.extraction import yahoo, yahoo_tables, yahoo_tickers
+    from stockpredictor.interim import prices as ip
+
+    snapshot = args.snapshot or dt.datetime.now(dt.UTC).date().isoformat()
+    sdir = yahoo.snapshot_dir(args.raw_dir, snapshot)
+    _setup_logging(sdir / "run.log")
+    log = logging.getLogger("stockpredictor.cli")
+    cfg = yaml.safe_load((REPO_ROOT / "configs" / "inference.yaml").read_text(encoding="utf8"))
+    min_interval = args.min_interval or float(cfg["fetch"]["min_interval_seconds"])
+    targets, _ = yahoo_tickers.select_targets(
+        yahoo_tickers.load_ticker_table(), yahoo_tickers.membership_windows(), None
+    )
+    if session_may_be_open():
+        log.warning("La Bolsa de Madrid puede estar abierta: lanzar después de las 18:00 (Madrid).")
+    client = yahoo.YahooClient(
+        settings=yahoo.YahooSettings(min_interval=min_interval, max_retries=args.max_retries)
+    )
+    try:
+        summary = yahoo.download_snapshot(targets, args.raw_dir, snapshot, client)
+    except yahoo.RunAborted as exc:
+        log.error("%s", exc)
+        return 2
+    log.info("descarga: %s", summary)
+    if summary.failed:
+        log.error("%d tickers fallaron: no se construye el interim", summary.failed)
+        return 1
+    yahoo_tables.build_tables(args.raw_dir, snapshot)
+    out = ip.build_interim_prices(
+        args.raw_dir, args.out_dir, [*args.base_snapshot, snapshot], args.bolsamania_snapshot
+    )
+    run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv4_refresh_{out.name}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(out / ip.MANIFEST_FILE, run_dir / "run.json")
+    log.info("interim en %s", out)
+    print(out)
+    print(json.loads((out / ip.MANIFEST_FILE).read_text(encoding="utf8"))["summary"])
+    return 0
+
+
+def _cmd_predict_baselines(args: argparse.Namespace) -> int:
+    from zoneinfo import ZoneInfo
+
+    from stockpredictor.inference import baselines as ib
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    as_of = args.as_of or dt.datetime.now(ZoneInfo("Europe/Madrid")).date()
+    interim_dir = args.interim_dir or ib.latest_interim_dir(args.interim_root)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    try:
+        res = ib.predict_and_archive(
+            interim_dir,
+            intervals,
+            as_of,
+            archive_root=args.archive_dir,
+            models_dir=args.models_dir,
+            runs_dir=args.runs_dir,
+            prices_from=membership.prices_from(),
+        )
+    except (ib.BlockedError, ib.TestDataError) as exc:
+        log.error("BLOQUEADO, no se predice: %s", exc)
+        return 3
+    for w in res.prediction.warnings:
+        log.warning("%s", w)
+    a = res.appended
+    log.info(
+        "sesión %s (datos hasta %s): %d filas; nuevas %d, ya archivadas %d, con otros datos %d",
+        res.prediction.decision_date, res.prediction.data_as_of, res.prediction.rows.height,
+        a.written, a.skipped_identical, a.skipped_other_data,
+    )  # fmt: skip
+    print(res.run_dir)
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command == "extract-prices-yahoo":
+        return _cmd_extract(args)
+    if args.command == "report-prices-yahoo":
+        return _cmd_report(args)
+    if args.command == "extract-prices-bolsamania":
+        return _cmd_extract_bolsamania(args)
+    if args.command == "report-prices-bolsamania":
+        return _cmd_report_bolsamania(args)
+    if args.command == "report-p1-0":
+        return _cmd_report_p1_0(args)
+    if args.command == "extract-prices-continuo":
+        return _cmd_extract_continuo(args)
+    if args.command == "report-continuo":
+        return _cmd_report_continuo(args)
+    if args.command == "report-features-coverage":
+        return _cmd_report_features_coverage(args)
+    if args.command == "build-interim-prices":
+        return _cmd_build_interim_prices(args)
+    if args.command == "build-dataset":
+        return _cmd_build_dataset(args)
+    if args.command == "train-eval":
+        return _cmd_train_eval(args)
+    if args.command == "backtest":
+        return _cmd_backtest(args)
+    if args.command == "report-vertical-cut":
+        return _cmd_report_vertical_cut(args)
+    if args.command == "refresh-prices":
+        return _cmd_refresh_prices(args)
+    if args.command == "predict-baselines":
+        return _cmd_predict_baselines(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

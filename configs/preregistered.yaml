@@ -1,0 +1,84 @@
+# Cantidades pre-registradas (ADR 0020, firmadas por el ADR 0038). UN nombre y UN valor por cantidad.
+# Firmadas el 2026-11-29, antes de cualquier ejecucion de CV-8 y de ver una metrica de modelo.
+# Cambiarlas exige un ADR nuevo con fecha y justificacion escrita, y nunca despues de mirar metricas
+# del modelo. Todo cambio posterior a la primera ejecucion de CV-8 cuenta como hash de configuracion nuevo.
+status: signed
+signed_on: "2026-11-29"
+signed_by_adr: "0038"
+# Potencia y etiqueta de resultado (ADR 0019)
+effect_of_interest_rankic: 0.05          # extremo alto del rango 0,02-0,05 citado (no verificado)
+go_no_go:                                # ADR 0027; por hito, no por fecha
+  mde_threshold_rankic: 0.05
+  hours_budget_after_p1_0: null          # lo fija Enrique; no bloquea el corte vertical
+  hours_budget_after_vertical_cut: null
+# Viabilidad (ADR 0007)
+viable_min_windows: 10
+exploratory_min_windows: 4
+# Validacion (ADR 0008, 0021, 0038)
+embargo_sessions: 5
+min_train_years: 8                       # ADR 0038; sensibilidad 5/8/10 en docs/informes/p1_0
+min_test_years: 1                        # bloque de test de cada fold
+step_months: 12                          # los folds avanzan un ano; ventana expansiva
+final_test_years: 3
+# Normalizacion y dataset
+n_min_normalization: 10                  # tamano minimo de grupo; medir antes de fijar
+min_eligible_names_per_date: 10          # dataset (CV-5)
+min_names_per_date_rankic: 10            # evaluacion (CV-7)
+window_min_coverage: 0.80                # features (CV-3)
+# Calibradas con datos anteriores al bloque reservado (ADR 0020). Solo fundamentales: fuera del corte vertical.
+conservative_delay_percentile: 95
+max_staleness_days: null
+# Calidad y cobertura
+index_coverage:
+  min_dates_with_membership: 0.90
+  min_members_with_prices: 0.80
+quality_acceptance_thresholds: null      # solo fundamentales: fuera del corte vertical
+plan_b_min_years_fundamentals: 4         # fundamentales semestrales con available_at real
+# --- Corte vertical (IBEX 35, solo precios, h90 y replica h365; ADR 0037 y 0038) ---
+vertical_cut:
+  universe: ibex35
+  horizons_days: [90, 365]
+  # Metrica primaria y contraste (ADR 0022). Se evalua sobre y_cs.
+  primary_metric:
+    name: rankic_mean_non_overlapping_subsamples_all_offsets
+    target: y_cs
+    primary_horizon_days: 90
+    secondary: [rankic_mean_all_dates, block_bootstrap, permutation]
+  # Candidatos cerrados. LightGBM no es candidato: solo prueba de interfaz (CV-9).
+  candidates:
+    - id: ridge_rank_8f
+      model: ridge
+      features: [ret_21d, ret_63d, ret_126d, momentum_12_1, vol_20, vol_60, dist_ma_50, dist_ma_200]
+      normalization: rank
+      alpha_grid: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0]   # alfa por inner_splits sobre esta rejilla
+      imputation: median_train_only
+    - id: lightgbm_fixed_smoke
+      model: lightgbm
+      role: interface_smoke_test       # no se compara de forma confirmatoria
+      params_frozen_in: CV-9           # hiperparametros fijos, sin tuning
+  ablations: [robust_z, no_close_only]  # exploratorias; cuentan en el presupuesto de trials
+  # Presupuesto de trials: numero maximo de hashes de configuracion evaluados con metricas de
+  # validacion por horizonte, contando candidatos, ablaciones y LightGBM. Sirve para deflactar.
+  max_config_hashes_per_horizon: 6
+  # Comparaciones confirmatorias: Ridge contra cada baseline transversal, diferencia de RankIC
+  # por submuestras no solapadas, por horizonte. Sin correccion entre ellas (ADR 0022); todo lo
+  # demas es exploratorio.
+  confirmatory_comparisons:
+    candidate: ridge_rank_8f
+    against: [momentum_12_1, reversal_1m, low_vol_60]
+  baselines:
+    cross_sectional: [momentum_12_1, reversal_1m, low_vol_60]
+    time_series: [expanding_historical_mean, equal_weighted, price_index]
+  # Test final: el mecanismo se construye y se prueba; en el corte vertical NO se abre (CV-6).
+  final_test_opened_in_vertical_cut: false
+  # Costes y liquidez (ADR 0028). Todos son SUPUESTOS, no medidos con ningun bróker.
+  costs:
+    label: supuesto
+    scenarios_bps_per_side: {low: 10, mid: 25, high: 50}   # comision + horquilla + impacto, por lado
+    regimes: [epoch, today]            # epoch: ITF solo desde 2021-01-16; today: ITF en todo el historico
+    spain_itf_on_buys: {rate: 0.002, from: "2021-01-16", applied_to: all_spanish_buys}   # tasas y fechas sin verificar con la AEAT
+    dividends: gross                    # retorno bruto como el target; el neto es diagnostico
+  liquidity:
+    metric: mean_traded_value_20_sessions   # valor negociado medio de 20 sesiones, causal, moneda local
+    min_value_eur: 1000000              # supuesto; peseta a EUR con 166,386 si hiciera falta
+    no_volume_policy: not_filterable    # close_only (Bolsamania) sin volumen: marcado, fuera del filtro

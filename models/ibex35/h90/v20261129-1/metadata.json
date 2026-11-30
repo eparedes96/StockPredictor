@@ -1,0 +1,99 @@
+{
+  "alpha": 10000.0,
+  "alpha_inner_scores": {
+    "0.01": 0.03702704363014419,
+    "0.1": 0.03704403939470365,
+    "1.0": 0.03707165868946297,
+    "10.0": 0.036748283417305315,
+    "100.0": 0.039407433487374334,
+    "1000.0": 0.04286305246558849,
+    "10000.0": 0.04589369122779696
+  },
+  "config": {
+    "ablation": null,
+    "alpha_criterion": "mean_validation_rankic_inner_splits_tie_larger_alpha",
+    "alpha_grid": [
+      0.01,
+      0.1,
+      1.0,
+      10.0,
+      100.0,
+      1000.0,
+      10000.0
+    ],
+    "candidate_id": "ridge_rank_8f",
+    "code_version": "cv8.1",
+    "dataset_hash": "7b01f60ebc6048dd8f37fe79de7e6790f3b2fbe740e2509675f7d56eb3ab20e2",
+    "features": [
+      "ret_21d_rank",
+      "ret_63d_rank",
+      "ret_126d_rank",
+      "momentum_12_1_rank",
+      "vol_20_rank",
+      "vol_60_rank",
+      "dist_ma_50_rank",
+      "dist_ma_200_rank"
+    ],
+    "folds": {
+      "embargo_sessions": 5,
+      "final_test_years": 3,
+      "inner_n_splits": 3,
+      "min_test_years": 1,
+      "min_train_years": 8,
+      "step_months": 12
+    },
+    "horizon_days": 90,
+    "imputation": "median_train_only",
+    "min_names_rankic": 10,
+    "model": "ridge",
+    "normalization": "rank",
+    "rows": "label_available&y_cs&date_ok",
+    "target": "y_cs",
+    "universe": "ibex35"
+  },
+  "config_hash": "cbf2ad54e8e16242",
+  "created_at": "2026-11-29T21:58:01+00:00",
+  "data_as_of": "2026-11-26",
+  "data_hash": "7b01f60ebc6048dd8f37fe79de7e6790f3b2fbe740e2509675f7d56eb3ab20e2",
+  "dataset_version": "7b01f60ebc6048dd8f37fe79de7e6790f3b2fbe740e2509675f7d56eb3ab20e2",
+  "domain": {
+    "calendar": "BME sessions",
+    "currency": "EUR",
+    "universe": "ibex35"
+  },
+  "embargo_sessions": 5,
+  "features": [
+    "ret_21d_rank",
+    "ret_63d_rank",
+    "ret_126d_rank",
+    "momentum_12_1_rank",
+    "vol_20_rank",
+    "vol_60_rank",
+    "dist_ma_50_rank",
+    "dist_ma_200_rank"
+  ],
+  "features_config_version": "configs/features.yaml (technical, ADR 0041)",
+  "git_commit": "eefac8d8540ab1847ef4593c8705d0cdc55112a4",
+  "horizon_days": 90,
+  "metrics": {
+    "label": "no concluyente",
+    "mde": 0.11426157904900035,
+    "n_folds": 15,
+    "rankic_subsample_mean": 0.043917152444613576,
+    "tags": [
+      "con sesgo de supervivencia",
+      "no concluyente por dise\u00f1o"
+    ]
+  },
+  "model_type": "ridge",
+  "n_train_rows": 33431,
+  "note": "challenger de la validaci\u00f3n t\u00e9cnica; sin promoci\u00f3n (resultado no concluyente)",
+  "parent_version": null,
+  "purge": "label_end_date",
+  "status": "challenger",
+  "survivorship_label": "con sesgo de supervivencia",
+  "train_end": "2023-08-18",
+  "train_start": "2000-01-07",
+  "universe_id": "ibex35",
+  "version": "v20261129-1"
+}

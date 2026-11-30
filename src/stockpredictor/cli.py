@@ -250,6 +250,20 @@ def build_parser() -> argparse.ArgumentParser:
     ab.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     ab.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     ab.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs5")
+    hc = sub.add_parser(
+        "report-horizon-curve",
+        help="MH-4: ridge_price y baselines en h30, h90, h182 y h365 con corrección por familia "
+        "(máx-t conjunto, Holm). Solo gasta hashes exploratorios; con --dry-run no entrena.",
+    )
+    hc.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    hc.add_argument("--horizons", type=int, nargs="+", help="por defecto, los modelables")
+    hc.add_argument("--universe", default="ibex35")
+    hc.add_argument("--permutations", type=int, default=1000)
+    hc.add_argument("--bootstrap", type=int, default=2000)
+    hc.add_argument("--dry-run", action="store_true", help="solo cuenta hashes nuevos")
+    hc.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    hc.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    hc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "mh4")
     bk = sub.add_parser(
         "backtest",
         help="Backtest con costes y liquidez sobre un run de CV-8 (CV-10, ADR 0047).",
@@ -934,6 +948,47 @@ def _cmd_ablation_fundamentals(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report_horizon_curve(args: argparse.Namespace) -> int:
+    from stockpredictor import horizons as horizons_cfg
+    from stockpredictor.evaluation import horizon_curve
+    from stockpredictor.training import fs5, mh4
+    from stockpredictor.training import run as tr
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    hs = args.horizons or list(horizons_cfg.load(REPO_ROOT / "configs").modelable)
+    ledger = args.experiments_dir / "trials_log.csv"
+    try:
+        dirs = {h: fs5.load_dataset_dir(args.datasets_dir, args.universe, h) for h in hs}
+        plans = [
+            mh4.plan_hash(dirs[h], args.interim_dir, h, args.universe, REPO_ROOT / "configs")
+            for h in hs
+        ]
+        chk = mh4.budget_check(plans, ledger, args.universe, REPO_ROOT / "configs")
+        for c in chk:
+            log.info("h%d (%s): hash %s %s (%d/%d)", c["horizon"], c["role"], c["hash"],
+                     "NUEVO" if c["new"] else "ya gastado", c["spent"], c["cap"])  # fmt: skip
+        if args.dry_run:
+            return 0
+        runs = {h: mh4.run_horizon(dirs[h], args.interim_dir, args.experiments_dir, h,
+                                   universe=args.universe) for h in hs}  # fmt: skip
+    except (tr.TrialBudgetExceeded, tr.InputMismatch, fs5.AblationError, mh4.Mh4Error) as e:
+        log.error("%s", e)
+        return 2
+    after = {}
+    for c in chk:
+        same = [
+            r for r in tr.read_trials(ledger)
+            if r["universe_id"] == args.universe and int(r["horizon_days"]) == c["horizon"]
+        ]  # fmt: skip
+        n = len({r["config_hash"] for r in same})
+        after[c["horizon"]] = {"hash": c["hash"], "new": c["new"], "after": n, "cap": c["cap"]}
+    out = horizon_curve.run(runs, args.interim_dir, args.out_dir, after,
+                            n_perm=args.permutations, n_boot=args.bootstrap)  # fmt: skip
+    log.info("informe en %s", out / "informe.md")
+    return 0
+
+
 def _cmd_backtest(args: argparse.Namespace) -> int:
     from stockpredictor.evaluation import backtest_run as br
 
@@ -1100,6 +1155,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_train_eval(args)
     if args.command == "ablation-fundamentals":
         return _cmd_ablation_fundamentals(args)
+    if args.command == "report-horizon-curve":
+        return _cmd_report_horizon_curve(args)
     if args.command == "backtest":
         return _cmd_backtest(args)
     if args.command == "report-vertical-cut":

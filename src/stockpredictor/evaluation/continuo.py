@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from stockpredictor import horizons as horizons_cfg
 from stockpredictor.evaluation import p1_0, power
 
 LIQUIDITY_WINDOW = 60
@@ -168,10 +169,10 @@ universo de validación técnica. **No se aplica todavía**: Enrique decide junt
 """
 
 
-def _coverage_table(results: list[ScenarioResult]) -> str:
+def _coverage_table(results: list[ScenarioResult], horizon: int) -> str:
     years: dict[int, dict[str, float]] = {}
     for sr in results:
-        c = sr.res.coverage.filter(pl.col("horizon") == 90)
+        c = sr.res.coverage.filter(pl.col("horizon") == horizon)
         for r in c.iter_rows(named=True):
             years.setdefault(int(r["year"]), {})[sr.name] = float(r["mean_valid"])
     rows = [[str(y)] + [_f(v.get(n), 1) for n in SCENARIOS] for y, v in sorted(years.items())]
@@ -181,6 +182,9 @@ def _coverage_table(results: list[ScenarioResult]) -> str:
 def render(results: list[ScenarioResult], meta: dict[str, Any], coverage_extra: str = "") -> str:
     params = results[0].res.meta["params"]
     ty = params["primary_train_years"]  # type: ignore[index]
+    hs = [int(h) for h in params["horizons"]]  # type: ignore[index]
+    cfg_primary = horizons_cfg.load().primary
+    primary = cfg_primary if cfg_primary in hs else hs[0]
     rows: list[list[str]] = []
     rows_sig: list[list[str]] = []
     for sr in results:
@@ -249,8 +253,8 @@ def render(results: list[ScenarioResult], meta: dict[str, Any], coverage_extra: 
         "sobre la descomposición de arriba (supone que el ruido de muestreo y el régimen son "
         "independientes), no una medida.",
         "",
-        "## 3. Nombres con target por año (h90)",
-        _coverage_table(results),
+        f"## 3. Nombres con target por año (h{primary})",
+        _coverage_table(results, primary),
         "",
         LIMITS,
         coverage_extra,

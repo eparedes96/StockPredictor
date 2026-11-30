@@ -135,7 +135,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ensambla el dataset (empresa, fecha de decisión) de un horizonte (CV-5).",
     )
     bd.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
-    bd.add_argument("--horizon", type=int, required=True, help="N en días naturales (90, 365)")
+    bd.add_argument(
+        "--horizon", type=int, required=True, help="N en días naturales (ver configs/horizons.yaml)"
+    )
     bd.add_argument(
         "--frequency", choices=["weekly", "monthly"], help="por defecto, horizons.yaml (ADR 0026)"
     )
@@ -146,7 +148,9 @@ def build_parser() -> argparse.ArgumentParser:
         "train-eval",
         help="Ridge walk-forward y baselines de un horizonte, con registro de run (CV-8).",
     )
-    te.add_argument("--horizon", type=int, required=True, help="N en días naturales (90, 365)")
+    te.add_argument(
+        "--horizon", type=int, required=True, help="N en días naturales (ver configs/horizons.yaml)"
+    )
     te.add_argument("--dataset-dir", type=Path, help="data/datasets/<universo>/h<N>/<hash>")
     te.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
     te.add_argument(
@@ -186,7 +190,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rv.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
     rv.add_argument("--universe", default="ibex35")
-    rv.add_argument("--horizons", type=int, nargs="+", default=[90, 365])
+    rv.add_argument(
+        "--horizons", type=int, nargs="+", help="por defecto, los confirmatorios de horizons.yaml"
+    )
     rv.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     rv.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     rv.add_argument("--archive-dir", type=Path, default=REPO_ROOT / "data" / "predictions")
@@ -527,8 +533,8 @@ def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
     import json
 
     import polars as pl
-    import yaml
 
+    from stockpredictor import horizons as horizons_cfg
     from stockpredictor.evaluation import features_coverage as fcov
     from stockpredictor.interim import prices as ip
     from stockpredictor.universe import membership
@@ -539,8 +545,8 @@ def _cmd_report_features_coverage(args: argparse.Namespace) -> int:
     intervals = membership.build_membership_intervals(
         membership.load_events(), membership.load_code_map()
     )
-    hz = yaml.safe_load((REPO_ROOT / "configs" / "horizons.yaml").read_text(encoding="utf8"))
-    freq = {int(h): f for h, f in hz["decision_date_sampling"].items()}
+    hz = horizons_cfg.load(REPO_ROOT / "configs")
+    freq = {h: hz.sampling[h] for h in hz.modelable}
     meta = {
         "interim_hash": manifest["interim_hash"],
         "prices_sha256": manifest["outputs"][ip.PRICES_FILE]["sha256"],
@@ -558,8 +564,8 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
     import shutil
 
     import polars as pl
-    import yaml
 
+    from stockpredictor import horizons as horizons_cfg
     from stockpredictor.dataset import assemble as asm
     from stockpredictor.evaluation import preregistration
     from stockpredictor.extraction.manifest import sha256_file
@@ -570,11 +576,13 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
     _setup_logging(None)
     log = logging.getLogger("stockpredictor.cli")
     pre = preregistration.load_signed()
-    hz = yaml.safe_load((REPO_ROOT / "configs" / "horizons.yaml").read_text(encoding="utf8"))
-    if args.horizon not in hz["horizons_days"]:
-        log.error("horizonte %d no activo (horizons.yaml: %s)", args.horizon, hz["horizons_days"])
+    hz = horizons_cfg.load(REPO_ROOT / "configs")
+    if args.horizon not in hz.modelable:
+        log.error(
+            "horizonte %d sin dataset (horizons.yaml, modelables: %s)", args.horizon, hz.modelable
+        )
         return 2
-    freq = args.frequency or hz["decision_date_sampling"][args.horizon]
+    freq = args.frequency or hz.sampling[args.horizon]
     inter = json.loads((args.interim_dir / ip.MANIFEST_FILE).read_text(encoding="utf8"))
     prices = pl.read_parquet(args.interim_dir / ip.PRICES_FILE)
     events = pl.read_parquet(args.interim_dir / ip.EVENTS_FILE)
@@ -679,6 +687,7 @@ def _cmd_backtest(args: argparse.Namespace) -> int:
 def _cmd_report_vertical_cut(args: argparse.Namespace) -> int:
     import json
 
+    from stockpredictor import horizons as horizons_cfg
     from stockpredictor.evaluation import reports
 
     _setup_logging(None)
@@ -686,7 +695,8 @@ def _cmd_report_vertical_cut(args: argparse.Namespace) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     text, diag = reports.build_report(
         args.experiments_dir, args.datasets_dir, args.interim_dir, args.archive_dir,
-        universe=args.universe, horizons=tuple(args.horizons),
+        universe=args.universe,
+        horizons=tuple(args.horizons or horizons_cfg.load(REPO_ROOT / "configs").confirmatory),
         proposal_path=args.out_dir / "propuesta_go_no_go_2.md", n_boot=args.bootstrap,
     )  # fmt: skip
     (args.out_dir / "informe.md").write_text(text, encoding="utf8")

@@ -11,6 +11,8 @@ from typing import Any
 
 import yaml
 
+from stockpredictor import horizons as horizons_cfg
+
 CONFIG_DIR = Path(__file__).resolve().parents[3] / "configs"
 
 # Cantidades que usan CV-5 a CV-10. Las de fundamentales (max_staleness_days, etc.) quedan fuera.
@@ -112,4 +114,16 @@ def load_phase2(config_dir: Path = CONFIG_DIR) -> dict[str, Any]:
     days = [*roles["confirmatory_days"], *roles["exploratory_days"], *roles["descriptive_days"]]
     if len(days) != len(set(days)):
         raise PreregistrationError("un horizonte aparece en más de un rol")
+    hz = horizons_cfg.load(config_dir)  # horizons.yaml debe repetir los roles firmados (MH-1)
+    for role, got in (
+        ("confirmatory", hz.confirmatory),
+        ("exploratory", hz.exploratory),
+        ("descriptive", hz.descriptive),
+    ):
+        if list(got) != [int(d) for d in roles[f"{role}_days"]]:
+            raise PreregistrationError(
+                f"horizons.yaml ({role}: {list(got)}) no coincide con phase2_signal.horizons"
+            )
+    if hz.primary != int(roles["primary_confirmatory_days"]):
+        raise PreregistrationError("el horizonte primario de horizons.yaml no es el firmado")
     return block

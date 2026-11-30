@@ -1,6 +1,29 @@
-horizons_days: [90, 365]         # activos: un modelo por horizonte y universo (ADR 0030)
-descriptive_horizons_days: [1500]   # solo estadística descriptiva (retornos, dispersión, N_eff); sin modelo, registro ni MLOps. Reactivable.
-unit: calendar_days              # ADR 0005; las ventanas de features van en sesiones
-decision_date_sampling:          # ADR 0026
-  90: weekly
-  365: monthly
+# Horizontes en días naturales (ADR 0005), con rol (ADR 0050, MH-1). Añadir o quitar un horizonte es
+# editar este archivo; ningún 90, 365 o 1500 va fijado en el código (test tests/unit/test_horizons.py).
+#   confirmatory: pueden sostener una afirmación de superioridad (ADR 0030, 0050). `primary: true` = horizonte primario.
+#   exploratory:  se archivan y se evalúan; solo se entrenan si MH-2 los declara viables (ADR 0007) y MH-3 no los anula.
+#   descriptive:  solo estadística (retornos, dispersión, N_eff); sin modelo, registro ni MLOps. Reactivable.
+# decision_date_sampling (ADR 0026, 0050): weekly | monthly. archive_baselines: la tarea semanal (CV-4) archiva sus predicciones.
+unit: calendar_days              # las ventanas de features van en sesiones
+horizons:
+  30:
+    role: exploratory
+    decision_date_sampling: weekly
+    archive_baselines: true
+  90:
+    role: confirmatory
+    primary: true
+    decision_date_sampling: weekly
+    archive_baselines: true
+  182:                           # "medio año" = 26 semanas (ADR 0050)
+    role: exploratory
+    decision_date_sampling: monthly
+    archive_baselines: true
+  365:
+    role: confirmatory
+    decision_date_sampling: monthly
+    archive_baselines: true
+  1500:
+    role: descriptive
+    decision_date_sampling: monthly
+    archive_baselines: false

@@ -71,3 +71,4 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0054 | Extractor del IPP de la CNMV y cobertura medida del IBEX | Coordinador (delegado) | FS-1 |
 | 0055 | Contrato e interim de fundamentales | Coordinador (delegado) | FS-2 |
 | 0056 | Alineación point-in-time de fundamentales | Coordinador (delegado) | FS-3 |
+| 0057 | Features de fundamentales | Coordinador (delegado) | FS-4 |

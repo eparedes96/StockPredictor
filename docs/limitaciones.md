@@ -102,5 +102,12 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Versiones:** la versión conocida a la fecha mezcla componentes de informes distintos (p. ej. anual original y semestre reexpresado); es lo que el mercado conocía, no una serie homogénea. La primera publicación queda como diagnóstico (`version_policy="first_release"`): difiere en ~5 % de las filas de TTM de resultado neto.
 - **Empresas sin informe en el interim** (ArcelorMittal, Gas Natural, IAG, ADR 0054): ~9 % de las filas de miembros sin ningún dato de fundamentales.
 
+## Features de fundamentales (FS-4, ADR 0057)
+- **Valoraciones apagadas** (sin acciones en circulación con fecha ni cierres reales verificados): el conjunto de fundamentales es solo calidad, apalancamiento y crecimiento.
+- **Financieras (10 de 60 empresas):** solo tres features; no hay features propias del sector (margen de intermediación, solvencia). Cobertura menor del ROE a 2008-2009.
+- **`debt_to_assets` con saldo puntual**, no medio (fórmula firmada); `net_income_growth_yoy` con base negativa se interpreta con `|base|` y puede sugerir mejora cuando hay menos pérdida.
+- **Colinealidad:** ROA, ROE y margen neto comparten numerador; ≈ 6 factores efectivos en las ocho. El sector histórico no existe, así que nada controla efectos de sector.
+- **Cobertura:** 67-76 % de filas con las ocho entre no financieras en 2010-2016; el crecimiento necesita un año más de historia que el TTM.
+
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

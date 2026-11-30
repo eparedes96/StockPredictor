@@ -47,7 +47,12 @@ def _ledger(path: Path, rows: list[tuple[str, int, str, str]]) -> None:
         for universe, h, chash, run_dir in rows:
             w.writerow(
                 {k: "" for k in tr.TRIALS_HEADER}
-                | {"universe_id": universe, "horizon_days": h, "config_hash": chash, "run_dir": run_dir}
+                | {
+                    "universe_id": universe,
+                    "horizon_days": h,
+                    "config_hash": chash,
+                    "run_dir": run_dir,
+                }
             )
 
 

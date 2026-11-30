@@ -1,0 +1,61 @@
+{
+  "config": {
+    "code_version": "mh3.1",
+    "costs": {
+      "dividends": "gross",
+      "label": "supuesto",
+      "regimes": [
+        "epoch",
+        "today"
+      ],
+      "scenarios_bps_per_side": {
+        "high": 50,
+        "low": 10,
+        "mid": 25
+      },
+      "spain_itf_on_buys": {
+        "applied_to": "all_spanish_buys",
+        "from": "2021-01-16",
+        "rate": 0.002
+      }
+    },
+    "frequency": {
+      "1500": "monthly",
+      "182": "monthly",
+      "30": "weekly",
+      "365": "monthly",
+      "90": "weekly"
+    },
+    "horizons": [
+      30,
+      90,
+      182,
+      365
+    ],
+    "liquidity": {
+      "metric": "mean_traded_value_20_sessions",
+      "min_value_eur": 1000000,
+      "no_volume_policy": "not_filterable"
+    },
+    "schemes": [
+      "long_top",
+      "equal_weight"
+    ],
+    "signals": [
+      "reversal_1m",
+      "low_vol_60",
+      "momentum_12_1"
+    ],
+    "train_years": 8
+  },
+  "meta": {
+    "config_hash": "0cc7706c6e203829",
+    "costs_label": "supuesto",
+    "date": "2026-11-30",
+    "final_test_opened": false,
+    "git_commit": "79df43226ca46e63a1ecf6f7309b93866ad3f482",
+    "interim_hash": "143fa5ab0f3395d1",
+    "prices_sha256": "203111ed726564af8f822b58d0178f5598100de49e45b79111503cbb2b1cde27",
+    "survivorship_bias": true
+  }
+}

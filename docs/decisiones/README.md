@@ -66,3 +66,4 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0049 | Go/no-go 2 revisado: fundamentales, multihorizonte y Continuo | Coordinador (delegado) | FS-0 |
 | 0050 | Horizontes con roles y presupuesto de pruebas acumulado (modifica 0030 y 0038) | Coordinador (delegado) | FS-0 |
 | 0051 | Pre-registro de la fase de señal | Coordinador (delegado) | FS-0 |
+| 0052 | Costes y rotación por horizonte (MH-3) | Coordinador (delegado) | MH-3 |

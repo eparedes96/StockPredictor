@@ -94,6 +94,12 @@ def build_parser() -> argparse.ArgumentParser:
     mh2.add_argument("--baseline-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "p1_0")
     mh2.add_argument("--permutations", type=int, default=1000)
     mh2.add_argument("--seed", type=int, default=20261126)
+    mh3 = sub.add_parser(
+        "report-mh3",
+        help="MH-3: costes, rotación y break-even por horizonte (baselines, tercil alto).",
+    )
+    mh3.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    mh3.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "mh3")
     exc = sub.add_parser(
         "extract-prices-continuo",
         help="Descarga de Yahoo los precios de los nombres del Mercado Continuo que no están en "
@@ -459,6 +465,15 @@ def _cmd_report_mh2(args: argparse.Namespace) -> int:
     return 0 if bool(rep["ok"].all()) else 1
 
 
+def _cmd_report_mh3(args: argparse.Namespace) -> int:
+    from stockpredictor.evaluation import mh3_run
+
+    _setup_logging(None)
+    out = mh3_run.run_mh3(args.interim_dir, args.out_dir)
+    print((out / "informe.md").read_text(encoding="utf8"))
+    return 0
+
+
 def _cmd_extract_continuo(args: argparse.Namespace) -> int:
     import polars as pl
 
@@ -804,6 +819,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_p1_0(args)
     if args.command == "report-mh2":
         return _cmd_report_mh2(args)
+    if args.command == "report-mh3":
+        return _cmd_report_mh3(args)
     if args.command == "extract-prices-continuo":
         return _cmd_extract_continuo(args)
     if args.command == "report-continuo":

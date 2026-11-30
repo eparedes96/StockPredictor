@@ -84,6 +84,16 @@ def build_parser() -> argparse.ArgumentParser:
     p10.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "p1_0")
     p10.add_argument("--permutations", type=int, default=1000)
     p10.add_argument("--seed", type=int, default=20261126)
+    mh2 = sub.add_parser(
+        "report-mh2",
+        help="MH-2: N_eff, MDE y viabilidad a h30, h90, h182 y h365 con el código de P1-0.",
+    )
+    mh2.add_argument("--snapshot", required=True)
+    mh2.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    mh2.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "mh2")
+    mh2.add_argument("--baseline-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "p1_0")
+    mh2.add_argument("--permutations", type=int, default=1000)
+    mh2.add_argument("--seed", type=int, default=20261126)
     exc = sub.add_parser(
         "extract-prices-continuo",
         help="Descarga de Yahoo los precios de los nombres del Mercado Continuo que no están en "
@@ -418,6 +428,29 @@ def _cmd_report_p1_0(args: argparse.Namespace) -> int:
     log.info("informe en %s", args.out_dir / "informe.md")
     print(res.summary)
     return 0
+
+
+def _cmd_report_mh2(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from stockpredictor.evaluation import mh2, p1_0
+    from stockpredictor.universe import membership
+
+    _setup_logging(None)
+    prices, sha = p1_0.load_prices_verified(args.raw_dir, args.snapshot)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    params = mh2.params(args.permutations, args.seed)
+    meta = {"snapshot_id": args.snapshot, "prices_sha256": sha}
+    res = p1_0.run(prices, intervals, membership.prices_from(), params, meta)
+    p1_0.write_outputs(res, args.out_dir)
+    rep = mh2.reproduction(res, args.baseline_dir)
+    rep.write_csv(args.out_dir / "reproduction.csv")
+    print(res.summary)
+    print(rep.filter(~pl.col("ok")) if rep.height else rep)
+    print(f"reproduccion h90/h365: {int(rep['ok'].sum())}/{rep.height} filas ok")
+    return 0 if bool(rep["ok"].all()) else 1
 
 
 def _cmd_extract_continuo(args: argparse.Namespace) -> int:
@@ -759,6 +792,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_bolsamania(args)
     if args.command == "report-p1-0":
         return _cmd_report_p1_0(args)
+    if args.command == "report-mh2":
+        return _cmd_report_mh2(args)
     if args.command == "extract-prices-continuo":
         return _cmd_extract_continuo(args)
     if args.command == "report-continuo":

@@ -185,6 +185,13 @@ def build_parser() -> argparse.ArgumentParser:
     fa.add_argument("--fundamentals-dir", type=Path, required=True)
     fa.add_argument("--prices-dir", type=Path, required=True, help="data/interim/prices/<hash>")
     fa.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs3")
+    ffr = sub.add_parser(
+        "report-fundamentals-features",
+        help="Cobertura, colinealidad y VIF de las features de fundamentales (FS-4).",
+    )
+    ffr.add_argument("--fundamentals-dir", type=Path, required=True)
+    ffr.add_argument("--prices-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    ffr.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs4")
     bd = sub.add_parser(
         "build-dataset",
         help="Ensambla el dataset (empresa, fecha de decisión) de un horizonte (CV-5).",
@@ -718,6 +725,36 @@ def _cmd_report_fundamentals_alignment(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report_fundamentals_features(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from stockpredictor import horizons as horizons_cfg
+    from stockpredictor.evaluation import fundamentals_features_report as rep
+    from stockpredictor.evaluation import preregistration
+    from stockpredictor.features import fundamentals as ff
+    from stockpredictor.interim import fundamentals as fu_interim
+    from stockpredictor.interim import prices as ip
+    from stockpredictor.transform import fundamentals as fu
+    from stockpredictor.universe import membership
+
+    ff.load_spec()  # falla si el código y el pre-registro no coinciden
+    reported = pl.read_parquet(args.fundamentals_dir / "fundamentals_reported.parquet")
+    filings = pl.read_parquet(args.fundamentals_dir / "fundamentals_filings.parquet")
+    prices = pl.read_parquet(args.prices_dir / ip.PRICES_FILE)
+    intervals = membership.build_membership_intervals(
+        membership.load_events(), membership.load_code_map()
+    )
+    pre = preregistration.load_signed()
+    res = rep.compute(
+        reported, prices, intervals, fu_interim.load_financial_entities(), fu.load_params(),
+        horizons_cfg.load(REPO_ROOT / "configs").primary, filings["available_at"].min(),
+        int(pre["min_names_per_date_rankic"]),
+    )  # fmt: skip
+    rep.write(res, args.fundamentals_dir.name, args.out_dir)
+    print(res["rows"])
+    return 0
+
+
 def _cmd_build_dataset(args: argparse.Namespace) -> int:
     import hashlib
     import json
@@ -984,6 +1021,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_build_interim_fundamentals(args)
     if args.command == "report-fundamentals-alignment":
         return _cmd_report_fundamentals_alignment(args)
+    if args.command == "report-fundamentals-features":
+        return _cmd_report_fundamentals_features(args)
     if args.command == "build-dataset":
         return _cmd_build_dataset(args)
     if args.command == "train-eval":

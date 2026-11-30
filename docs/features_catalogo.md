@@ -20,3 +20,19 @@ Fuente de verdad de las definiciones: `configs/features.yaml` (`technical`); có
 
 **Fuera de esta fase:** beta 252, RSI, MACD, volumen.
 **Colinealidad:** las ocho están muy correlacionadas; la tabla de correlaciones se entrega en CV-11.
+
+## Fundamentales (FS-4, ADR 0057)
+Código `src/stockpredictor/features/fundamentals.py`; entrada = salida de `transform.fundamentals.align_fundamentals`; lista firmada en `configs/preregistered.yaml` (`phase2_signal.fundamentals`). Denominador ≤ 0 → nulo + estado `denominator_non_positive`. Financieras: solo las marcadas "F".
+
+| Feature | Fórmula | F |
+|---|---|---|
+| `roe_ttm` | `RN_ttm / media(patrimonio t0, t6, t12)` | sí |
+| `roa_ttm` | `RN_ttm / media(activos t0, t6, t12)` | no |
+| `net_margin_ttm` | `RN_ttm / ingresos_ttm` | no |
+| `debt_to_assets` | `deuda financiera t0 / activos t0` | no |
+| `revenue_growth_yoy` | `ingresos_ttm / ingresos_ttm_hace_1_año - 1` | no |
+| `net_income_growth_yoy` | `(RN_ttm - RN_ttm_1a) / abs(RN_ttm_1a)` | sí |
+| `accruals_to_assets` | `(RN_ttm - FCO_ttm) / media(activos)` | no |
+| `days_since_report` | días naturales desde `available_at` del último informe | sí |
+
+Apagadas: P/E, P/B, P/S, dividend yield. Cobertura y colinealidad: `docs/informes/fs4/features_report.md`.

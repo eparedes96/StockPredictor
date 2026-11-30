@@ -9,6 +9,7 @@
 | `index_membership/ibex35.csv` | Composición histórica: empresa, índice, intervalo, fechas de anuncio y efectiva. Un CSV por índice | P1, P2 8a, P8 |
 | `yahoo_tickers.csv` | Ticker de Yahoo por `company_id` (`candidate` hasta descarga real), con tickers reutilizados conocidos (ADR 0033) | P1 T1.3 |
 | `exit_events.csv` | Salidas del índice: última fecha con precio, motivo (expropiación, liquidación, absorción...) y resolución | P2 46a, P5a.2 |
+| `cnmv_issuers.csv` | Emisor del IPP de la CNMV (`CIF#tipo`) → `company_id`, por cotejo de nombre y sin revisar; varios emisores pueden dar el mismo `company_id` (sucesiones). Lo usa el informe de cobertura de FS-1 | FS-1, FS-2 |
 | `price_jump_review.csv` | Revisión manual de saltos candidatos a evento corporativo, empresa por empresa. Se une por `company_id` y `date`; solo las filas con `confirmed = true` cambian la clasificación del evento (ADR 0039) | P2 46a |
 | `statutory_tax_rates.csv` | Tasas legales por país y año para el ROIC (con fuente citada) | P4 25a |
 | `ipp_issuers.csv` | Emisores del IPP de la CNMV (437 filas, 2026-11-30) con categoría, símbolo de Yahoo y cobertura de Bolsamanía como cota inferior (CO-0). Es una lista de candidatos, no una composición con fechas | CO-0, CO-1 |

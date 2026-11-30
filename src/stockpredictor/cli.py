@@ -64,6 +64,25 @@ def build_parser() -> argparse.ArgumentParser:
     bol.add_argument("--max-retries", type=int, default=4)
     bol.add_argument("--dry-run", action="store_true", help="lista los trabajos y sale")
 
+    cnmv = sub.add_parser(
+        "extract-fundamentals-cnmv",
+        help="Descarga las cuentas semestrales del IPP de la CNMV (todos los emisores) a data/raw.",
+    )
+    cnmv.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
+    cnmv.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    cnmv.add_argument("--only", nargs="+", help="subcadenas de código, CIF o nombre del emisor")
+    cnmv.add_argument("--max-issuers", type=int, help="limita el número de emisores (pruebas)")
+    cnmv.add_argument("--min-interval", type=float, default=1.5, help="segundos entre peticiones")
+    cnmv.add_argument("--max-retries", type=int, default=4)
+
+    crep = sub.add_parser(
+        "report-fundamentals-cnmv",
+        help="Tabla de documentos, mapa de taxonomías e informe de cobertura del IPP (sin red).",
+    )
+    crep.add_argument("--snapshot", required=True)
+    crep.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
+    crep.add_argument("--out-dir", type=Path, help="por defecto, <instantánea>/report")
+
     brep = sub.add_parser(
         "report-prices-bolsamania",
         help="Tabla Parquet, cobertura y diagnóstico del cociente real/Yahoo (sin red).",
@@ -392,6 +411,42 @@ def _cmd_extract_bolsamania(args: argparse.Namespace) -> int:
         summary.slug_not_found, summary.no_history, summary.failed,
     )  # fmt: skip
     return 0 if summary.failed == 0 else 1
+
+
+def _cmd_extract_cnmv(args: argparse.Namespace) -> int:
+    from stockpredictor.extraction import cnmv_ipp as ci
+
+    snapshot = args.snapshot or dt.datetime.now(dt.UTC).date().isoformat()
+    sdir = ci.snapshot_dir(args.raw_dir, snapshot)
+    _setup_logging(sdir / "run.log")
+    log = logging.getLogger("stockpredictor.cli")
+    client = ci.IppClient(
+        settings=ci.IppSettings(min_interval=args.min_interval, max_retries=args.max_retries)
+    )
+    try:
+        s = ci.download_snapshot(
+            args.raw_dir, snapshot, client, only=args.only, max_issuers=args.max_issuers
+        )
+    except ci.RunAborted as exc:
+        log.error("%s", exc)
+        return 2
+    log.info(
+        "terminado: %d/%d emisores, %d periodos listados, %d pedidos, %d en caché, %d xbrl ok, "
+        "%d sin detalle, %d sin xbrl, %d fallos",
+        s.issuers_done, s.issuers_total, s.periods_listed, s.requested, s.cached, s.ok,
+        s.no_detail, s.no_xbrl, s.failed,
+    )  # fmt: skip
+    return 0 if s.failed == 0 else 1
+
+
+def _cmd_report_cnmv(args: argparse.Namespace) -> int:
+    from stockpredictor.extraction import cnmv_ipp as ci
+    from stockpredictor.extraction import cnmv_ipp_report as cr
+
+    sdir = ci.snapshot_dir(args.raw_dir, args.snapshot)
+    out = cr.build_report(sdir, args.out_dir or sdir / "report")
+    print(out)
+    return 0
 
 
 def _cmd_report_bolsamania(args: argparse.Namespace) -> int:
@@ -837,6 +892,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report(args)
     if args.command == "extract-prices-bolsamania":
         return _cmd_extract_bolsamania(args)
+    if args.command == "extract-fundamentals-cnmv":
+        return _cmd_extract_cnmv(args)
+    if args.command == "report-fundamentals-cnmv":
+        return _cmd_report_cnmv(args)
     if args.command == "report-prices-bolsamania":
         return _cmd_report_bolsamania(args)
     if args.command == "report-p1-0":

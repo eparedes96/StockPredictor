@@ -29,6 +29,7 @@ import numpy as np
 import polars as pl
 import yaml
 
+from stockpredictor import horizons as horizons_cfg
 from stockpredictor.features import baselines as bl
 from stockpredictor.features import technical
 from stockpredictor.quality import predictions as pq
@@ -75,10 +76,10 @@ class Settings:
         def y(name: str) -> dict[str, Any]:
             return yaml.safe_load((config_dir / name).read_text(encoding="utf8"))  # type: ignore[no-any-return]
 
-        hz, pre, inf = y("horizons.yaml"), y("preregistered.yaml"), y("inference.yaml")
+        hz, pre, inf = horizons_cfg.load(config_dir), y("preregistered.yaml"), y("inference.yaml")
         return cls(
-            horizons=tuple(int(h) for h in hz["horizons_days"]),
-            sampling={int(h): f for h, f in hz["decision_date_sampling"].items()},
+            horizons=hz.archived,
+            sampling=hz.sampling,
             max_stale_weekdays=int(inf["freshness"]["max_stale_weekdays"]),
             min_members_with_prices=float(pre["index_coverage"]["min_members_with_prices"]),
             min_names=int(pre["min_eligible_names_per_date"]),

@@ -18,6 +18,7 @@ import polars as pl
 import scipy
 import yaml
 
+from stockpredictor import horizons as horizons_cfg
 from stockpredictor.evaluation import panel as pn
 from stockpredictor.evaluation import power, windows
 from stockpredictor.evaluation.permutation import permutation_test
@@ -32,9 +33,12 @@ CONFIG_DIR = Path(__file__).resolve().parents[3] / "configs"
 
 @dataclass(frozen=True)
 class Params:
-    horizons: tuple[int, ...] = (90, 365)
-    descriptive_horizons: tuple[int, ...] = (1500,)
-    frequency: dict[int, str] = field(default_factory=lambda: {90: "weekly", 365: "monthly"})
+    # Por defecto, horizons.yaml (nada fija N a mano): confirmatorios y descriptivos.
+    horizons: tuple[int, ...] = field(default_factory=lambda: horizons_cfg.load().confirmatory)
+    descriptive_horizons: tuple[int, ...] = field(
+        default_factory=lambda: horizons_cfg.load().descriptive
+    )
+    frequency: dict[int, str] = field(default_factory=lambda: horizons_cfg.load().sampling)
     descriptive_frequency: str = "monthly"
     train_years_grid: tuple[int, ...] = (5, 8, 10)
     primary_train_years: int = 8
@@ -52,12 +56,11 @@ class Params:
     @classmethod
     def from_configs(cls, config_dir: Path = CONFIG_DIR, **overrides: object) -> Params:
         pre = yaml.safe_load((config_dir / "preregistered.yaml").read_text(encoding="utf8"))
-        hor = yaml.safe_load((config_dir / "horizons.yaml").read_text(encoding="utf8"))
-        sampling = {int(k): str(v) for k, v in hor["decision_date_sampling"].items()}
+        hor = horizons_cfg.load(config_dir)
         base = cls(
-            horizons=tuple(int(h) for h in hor["horizons_days"]),
-            descriptive_horizons=tuple(int(h) for h in hor.get("descriptive_horizons_days", [])),
-            frequency=sampling,
+            horizons=hor.confirmatory,  # los exploratorios entran en MH-2, no antes
+            descriptive_horizons=hor.descriptive,
+            frequency={h: hor.sampling[h] for h in hor.confirmatory},
             embargo_sessions=int(pre["embargo_sessions"]),
             final_test_years=int(pre["final_test_years"]),
             min_names=int(pre["min_names_per_date_rankic"]),

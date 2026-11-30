@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from stockpredictor import horizons as horizons_cfg
 from stockpredictor.evaluation import backtest as bt
 from stockpredictor.evaluation import backtest_run as br
 from stockpredictor.evaluation.preregistration import CONFIG_DIR, load_signed
@@ -490,13 +491,14 @@ def build_report(
     interim_dir: Path,
     archive_dir: Path,
     universe: str = "ibex35",
-    horizons: tuple[int, ...] = (90, 365),
+    horizons: tuple[int, ...] | None = None,
     today: dt.date | None = None,
     proposal_path: Path | None = None,
     n_boot: int = N_BOOT,
 ) -> tuple[str, dict[str, Any]]:
     """Informe de plantilla fija del corte vertical y el diccionario de diagnósticos."""
     today = today or dt.datetime.now(dt.UTC).date()
+    horizons = horizons or horizons_cfg.load().confirmatory
     from stockpredictor.dataset import assemble as asm
 
     inter = json.loads((interim_dir / "manifest.json").read_text(encoding="utf8"))

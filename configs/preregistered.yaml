@@ -94,7 +94,7 @@ phase2_signal:
   iteration_budget:
     fs1_max_extractor_attempts: 2          # tras 2 intentos con cobertura IBEX < plan_b_min_years_fundamentals en > 1/3 de miembros: parar e informar
     fs1_stop_member_fraction: 0.3333
-  # Horizontes con rol (ADR 0050). configs/horizons.yaml se alinea en MH-1; aqui solo se fija el rol.
+  # Horizontes con rol (ADR 0050). configs/horizons.yaml repite estos roles (MH-1) y load_phase2 falla si no coinciden.
   horizons:
     confirmatory_days: [90, 365]
     exploratory_days: [30, 182]            # "medio año" = 182 dias naturales (26 semanas)

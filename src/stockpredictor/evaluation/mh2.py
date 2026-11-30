@@ -10,24 +10,25 @@ from pathlib import Path
 
 import polars as pl
 
+from stockpredictor import horizons as horizons_cfg
 from stockpredictor.evaluation import p1_0
 
-HORIZONS = (30, 90, 182, 365)
-FREQUENCY = {30: "weekly", 90: "weekly", 182: "monthly", 365: "monthly"}
 KEYS = ["horizon", "train_years", "signal"]
 COMPARE = ["n_dates", "n_sub", "mean_ic_all", "sd_ic", "se", "mde_t"]
 
 
 def params(n_perm: int, seed: int) -> p1_0.Params:
+    hz = horizons_cfg.load()  # confirmatorios y exploratorios, con su muestreo (horizons.yaml)
     return p1_0.Params.from_configs(
-        horizons=HORIZONS, frequency=FREQUENCY, n_perm=n_perm, seed=seed
+        horizons=hz.modelable, frequency=hz.sampling, n_perm=n_perm, seed=seed
     )
 
 
 def reproduction(res: p1_0.Results, baseline_dir: Path, tol: float = 1e-9) -> pl.DataFrame:
-    """Compara h90 y h365 con ``rankic_mde.csv`` y ``n_eff.csv`` de P1-0."""
-    base = pl.read_csv(baseline_dir / "rankic_mde.csv").filter(pl.col("horizon").is_in([90, 365]))
-    new = res.signals.filter(pl.col("horizon").is_in([90, 365]))
+    """Compara los horizontes confirmatorios con ``rankic_mde.csv`` y ``n_eff.csv`` de P1-0."""
+    conf = list(horizons_cfg.load().confirmatory)
+    base = pl.read_csv(baseline_dir / "rankic_mde.csv").filter(pl.col("horizon").is_in(conf))
+    new = res.signals.filter(pl.col("horizon").is_in(conf))
     j = base.join(new, on=KEYS, suffix="_new", how="full", coalesce=True)
     rows = []
     for r in j.iter_rows(named=True):
@@ -38,8 +39,8 @@ def reproduction(res: p1_0.Results, baseline_dir: Path, tol: float = 1e-9) -> pl
             for c in COMPARE
         ]
         rows.append({k: r[k] for k in KEYS} | {"max_abs_diff": max(diffs), "ok": max(diffs) <= tol})
-    nb = pl.read_csv(baseline_dir / "n_eff.csv").filter(pl.col("horizon").is_in([90, 365]))
-    nn = res.n_eff.filter(pl.col("horizon").is_in([90, 365]))
+    nb = pl.read_csv(baseline_dir / "n_eff.csv").filter(pl.col("horizon").is_in(conf))
+    nn = res.n_eff.filter(pl.col("horizon").is_in(conf))
     jn = nb.join(nn, on=["horizon", "train_years", "reserved_block"], suffix="_new")
     for r in jn.iter_rows(named=True):
         d = abs(float(r["n_eff"]) - float(r["n_eff_new"]))

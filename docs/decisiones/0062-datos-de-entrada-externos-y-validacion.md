@@ -24,3 +24,5 @@
 - Sigue siendo obligatorio etiquetar "con sesgo de supervivencia" mientras falten bajas o sus precios.
 - Hasta VI-6 el pipeline actual sigue leyendo los interim sin compuerta.
 - Cambiar un umbral firmado o el contrato exige ADR nuevo.
+
+**Actualización VI-2 (2026-12-01).** Los contratos de nivel L1 del paquete viven en `quality/input_schemas.py` (pandera.polars, independientes de proveedor: `source` es texto libre). Los de `quality/schemas.py` no cambian. `stockpredictor validate-input --package <dir>` ejecuta L0 (hashes, versión, perfil, procedencia), L1 (esquema y dominios) y L2 (claves, intervalos de membresía, versiones de fundamentales, ticker como identidad); L2 no corre sobre una tabla con el esquema roto. `available_at` anterior a `period_end` es error de esquema (regla 1). El veredicto llega en VI-5.

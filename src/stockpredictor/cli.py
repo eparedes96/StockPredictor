@@ -365,6 +365,14 @@ def build_parser() -> argparse.ArgumentParser:
     ii.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
     ii.add_argument("--delimiter", default=",", help="separador de los CSV (por defecto coma)")
 
+    vi = sub.add_parser(
+        "validate-input",
+        help="Valida un paquete de entrada ya ingerido (solo lee Parquet; sin red).",
+    )
+    vi.add_argument("--package", type=Path, required=True, help="salida de ingest-input")
+    vi.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default=None)
+    vi.add_argument("--out", type=Path, help="carpeta donde escribir el informe")
+
     return parser
 
 
@@ -1239,6 +1247,19 @@ def _cmd_ingest_input(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_validate_input(args: argparse.Namespace) -> int:
+    from stockpredictor.validation.runner import validate_package
+
+    _setup_logging(None)
+    report = validate_package(args.package, args.profile)
+    text = "# Informe de validación\n\n" + report.render()
+    if args.out is not None:
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "validation_report.md").write_text(text, encoding="utf8")
+    print(text)
+    return 2 if report.errors else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -1297,6 +1318,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_init_input_template(args)
     if args.command == "ingest-input":
         return _cmd_ingest_input(args)
+    if args.command == "validate-input":
+        return _cmd_validate_input(args)
     return 0
 
 

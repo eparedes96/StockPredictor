@@ -363,6 +363,60 @@ def derive_test_flag(df: pl.DataFrame, manifest: dict[str, Any]) -> pl.DataFrame
 
 
 # ---------------------------------------------------------------- orquestación
+CANONICAL_EXTRA_KEYS = (
+    "profile",
+    "profile_requested",
+    "ingest_version",
+    "inputs",
+    "outputs",
+    "package_hash",
+)
+
+
+def compute_package_hash(manifest: dict[str, Any], outputs: dict[str, dict[str, Any]]) -> str:
+    """Hash del paquete: manifiesto del usuario (sin campos de ingesta) y huellas de las tablas."""
+    core = {k: manifest[k] for k in sorted(manifest) if k not in CANONICAL_EXTRA_KEYS}
+    payload = {"manifest": core, "outputs": outputs, "ingest": INGEST_VERSION}
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def write_package(
+    out_dir: Path,
+    manifest: dict[str, Any],
+    tables: dict[str, pl.DataFrame],
+    profile: str,
+    inputs: dict[str, list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Escribe un paquete canónico (Parquet + manifiesto con hashes). También lo usa la conversión
+    de datos ya existentes a paquete."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    outputs: dict[str, dict[str, Any]] = {}
+    for tname, df in sorted(tables.items()):
+        if tname == "prices_daily" and "price_quality" not in df.columns:
+            df = derive_price_columns(df, manifest, tname)
+        elif tname in ("index_membership", "fundamentals_reported"):
+            df = derive_test_flag(df, manifest)
+        df = df.sort([c for c in sp.TABLES[tname].key if c in df.columns])
+        path = out_dir / f"{tname}.parquet"
+        df.write_parquet(path, compression="zstd", statistics=False)
+        outputs[tname] = {"file": path.name, "sha256": sha256_file(path), "rows": df.height}
+    package_hash = compute_package_hash(manifest, outputs)
+    canonical = {
+        **{k: v for k, v in manifest.items() if k not in CANONICAL_EXTRA_KEYS},
+        "profile_requested": profile,
+        "ingest_version": INGEST_VERSION,
+        "inputs": inputs or {},
+        "outputs": outputs,
+        "package_hash": package_hash,
+    }
+    (out_dir / MANIFEST_FILE).write_text(
+        json.dumps(canonical, indent=2, sort_keys=True, ensure_ascii=False, default=str) + "\n",
+        encoding="utf8",
+    )
+    return {"package_hash": package_hash, "outputs": outputs}
+
+
 def ingest_package(
     input_dir: Path, out_dir: Path, profile: str, delimiter: str = ","
 ) -> dict[str, Any]:
@@ -422,38 +476,8 @@ def ingest_package(
     result: dict[str, Any] = {"ok": ok, "issues": issues, "profile": profile}
     if ok:
         assert manifest is not None
-        outputs: dict[str, dict[str, Any]] = {}
-        for tname, df in sorted(tables.items()):
-            if tname == "prices_daily":
-                df = derive_price_columns(df, manifest, tname)
-            elif tname in ("index_membership", "fundamentals_reported"):
-                df = derive_test_flag(df, manifest)
-            df = df.sort([c for c in sp.TABLES[tname].key if c in df.columns])
-            path = out_dir / f"{tname}.parquet"
-            df.write_parquet(path, compression="zstd", statistics=False)
-            outputs[tname] = {"file": path.name, "sha256": sha256_file(path), "rows": df.height}
-        core = {k: manifest[k] for k in sorted(manifest) if k != "profile"}
-        package_hash = hashlib.sha256(
-            json.dumps(
-                {"manifest": core, "outputs": outputs, "ingest": INGEST_VERSION},
-                sort_keys=True,
-                ensure_ascii=False,
-                default=str,
-            ).encode()
-        ).hexdigest()
-        canonical = {
-            **manifest,
-            "profile_requested": profile,
-            "ingest_version": INGEST_VERSION,
-            "inputs": inputs,
-            "outputs": outputs,
-            "package_hash": package_hash,
-        }
-        (out_dir / MANIFEST_FILE).write_text(
-            json.dumps(canonical, indent=2, sort_keys=True, ensure_ascii=False, default=str) + "\n",
-            encoding="utf8",
-        )
-        result.update(package_hash=package_hash, outputs=outputs)
+        written = write_package(out_dir, manifest, tables, profile, inputs)
+        result.update(package_hash=written["package_hash"], outputs=written["outputs"])
     (out_dir / REPORT_FILE).write_text(render_report(result, manifest), encoding="utf8")
     return result
 

@@ -115,6 +115,7 @@ Clave: `company_id, scope, period_end, concept, version`
 | `available_at_estimated` | Boolean | obligatoria | True si la fecha no es la real No admite vacíos. |
 | `first_release_value` | Float64 | recomendada | Valor de la primera versión |
 | `is_restated` | Boolean | recomendada | La cifra es una reexpresión |
+| `is_test_data` | Boolean | obligatoria | Dato de prueba *(la ingesta la completa si falta)* No admite vacíos. |
 
 ## `shares_outstanding` (opcional, desde P-VAL)
 Acciones en circulación con su fecha de disponibilidad; solo para valoraciones y tamaño.

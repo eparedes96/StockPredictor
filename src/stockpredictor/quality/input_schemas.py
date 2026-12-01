@@ -1,0 +1,199 @@
+"""Contratos pandera.polars de las tablas del paquete de entrada (ADR 0062, nivel L1).
+
+Independientes de proveedor: ``source`` es texto libre declarado en el manifiesto. Un fallo de nivel
+``error`` bloquea; uno de nivel ``warning`` va al informe. Las columnas salen de
+``quality/input_spec.py`` (única fuente de verdad); aquí solo se añaden dominios y reglas por fila.
+Los contratos de ``quality/schemas.py`` (interim actual) no se tocan.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+import pandera.polars as pa
+import polars as pl
+
+from stockpredictor.quality import input_spec as sp
+from stockpredictor.quality.schemas import (
+    ADJ_ABOVE_CLOSE_TOL,
+    FUNDAMENTAL_CONCEPTS,
+    FUNDAMENTAL_PERIOD_TYPES,
+    FUNDAMENTAL_SCOPES,
+    PRICE_QUALITY,
+    VALUE_STATUSES,
+    _failures,
+    _row_check,
+)
+
+CONFIDENCE = ("high", "medium", "low")
+EVENT_KINDS_INPUT = ("split", "dividend")
+RETURN_TYPES = ("price", "total")
+CURRENCY_RE = r"^[A-Z]{3}$"
+ISIN_RE = r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+PAIR_RE = r"^[A-Z]{6}$"
+# Columnas de fecha que no pueden ser posteriores a ``as_of`` (nada del futuro en el paquete).
+AS_OF_COLUMNS: dict[str, tuple[str, ...]] = {
+    "index_membership": ("valid_from",),
+    "prices_daily": ("date",),
+    "price_adjustment_events": ("date",),
+    "fundamentals_reported": ("available_at",),
+    "shares_outstanding": ("available_at",),
+    "index_level": ("date",),
+    "fx": ("date",),
+}
+
+_nn = pl.col
+
+
+def _column_checks() -> dict[str, dict[str, list[pa.Check]]]:
+    pos = pa.Check.gt(0)
+    return {
+        "index_membership": {"confidence": [pa.Check.isin(CONFIDENCE)]},
+        "companies": {
+            "currency": [pa.Check.str_matches(CURRENCY_RE)],
+            "delisting_reason": [],
+        },
+        "prices_daily": {
+            "adj_close": [pos],
+            "close_split_adjusted": [pos],
+            "close_raw": [pos],
+            "open": [pos],
+            "high": [pos],
+            "low": [pos],
+            "volume": [pa.Check.ge(0)],
+            "price_quality": [pa.Check.isin(PRICE_QUALITY)],
+        },
+        "price_adjustment_events": {"event_kind": [pa.Check.isin(EVENT_KINDS_INPUT)]},
+        "fundamentals_reported": {
+            "scope": [pa.Check.isin(FUNDAMENTAL_SCOPES)],
+            "period_type": [pa.Check.isin(FUNDAMENTAL_PERIOD_TYPES)],
+            "concept": [pa.Check.isin(FUNDAMENTAL_CONCEPTS)],
+            "version": [pa.Check.ge(0)],
+            "value_status": [pa.Check.isin(VALUE_STATUSES)],
+            "currency": [pa.Check.str_matches(CURRENCY_RE)],
+        },
+        "shares_outstanding": {"shares": [pos]},
+        "index_level": {"level": [pos], "return_type": [pa.Check.isin(RETURN_TYPES)]},
+        "fx": {"pair": [pa.Check.str_matches(PAIR_RE)], "rate": [pos]},
+        "calendar": {},
+    }
+
+
+def _row_checks() -> dict[str, list[pa.Check]]:
+    return {
+        "prices_daily": [
+            _row_check(
+                _nn("adj_close").is_not_null()
+                | _nn("close_split_adjusted").is_not_null()
+                | _nn("close_raw").is_not_null(),
+                "row_has_a_close",
+            ),
+            _row_check(
+                pl.when(_nn("adj_close").is_not_null())
+                .then(_nn("close_split_adjusted").is_not_null())
+                .otherwise(True),
+                "adj_close_requires_close_split_adjusted",
+            ),
+            _row_check(
+                _nn("adj_close") <= _nn("close_split_adjusted") * (1 + ADJ_ABOVE_CLOSE_TOL),
+                "adj_close_not_above_close",
+            ),
+            _row_check(
+                pl.when(_nn("price_quality") == "raw_verified")
+                .then(_nn("close_raw").is_not_null())
+                .otherwise(True),
+                "raw_verified_has_close_raw",
+            ),
+        ],
+        "price_adjustment_events": [
+            _row_check(
+                pl.when(_nn("event_kind") == "split")
+                .then(_nn("ratio").is_not_null() & (_nn("ratio") > 0))
+                .otherwise(True),
+                "split_has_ratio",
+            ),
+            _row_check(
+                pl.when(_nn("event_kind") == "dividend")
+                .then(_nn("amount").is_not_null() & (_nn("amount") >= 0))
+                .otherwise(True),
+                "dividend_has_amount",
+            ),
+        ],
+        "fundamentals_reported": [
+            _row_check(
+                pl.when(_nn("value_status") == "ok")
+                .then(_nn("value").is_not_null() & _nn("value").is_finite())
+                .otherwise(_nn("value").is_null()),
+                "value_matches_value_status",
+            ),
+            # Regla 1 (innegociable): una cifra no puede conocerse antes de que acabe su periodo.
+            _row_check(
+                _nn("available_at") >= _nn("period_end"), "available_at_not_before_period_end"
+            ),
+            _row_check(
+                pl.when(_nn("version") > 0)
+                .then(_nn("is_restated").fill_null(True))
+                .otherwise(True),
+                "later_version_is_restated",
+            ),
+        ],
+        "index_membership": [
+            _row_check(
+                pl.when(_nn("valid_to").is_not_null())
+                .then(_nn("valid_to") >= _nn("valid_from"))
+                .otherwise(True),
+                "valid_to_not_before_valid_from",
+            ),
+        ],
+        "companies": [
+            _row_check(
+                pl.when(_nn("delisting_date").is_not_null() & _nn("listing_date").is_not_null())
+                .then(_nn("delisting_date") >= _nn("listing_date"))
+                .otherwise(True),
+                "delisting_not_before_listing",
+            ),
+        ],
+    }
+
+
+def error_schema(table: str, as_of: dt.date) -> pa.DataFrameSchema:
+    spec = sp.TABLES[table]
+    col_checks = _column_checks()[table]
+    cols: dict[str, pa.Column] = {}
+    for c in spec.columns:
+        checks = list(col_checks.get(c.name, []))
+        if c.name in AS_OF_COLUMNS.get(table, ()):
+            checks.append(pa.Check.le(as_of))
+        cols[c.name] = pa.Column(c.dtype, checks or None, nullable=c.nullable)
+    return pa.DataFrameSchema(
+        cols, checks=_row_checks().get(table, []), strict=True, ordered=False, name=table
+    )
+
+
+def warning_schema(table: str) -> pa.DataFrameSchema | None:
+    """Reglas que avisan sin bloquear (precios fuera de su rango del día, ISIN mal formado)."""
+    if table == "prices_daily":
+        spec = sp.TABLES[table]
+        cols = {c.name: pa.Column(c.dtype, nullable=True) for c in spec.columns}
+        checks = [
+            _row_check(_nn("high") >= _nn("low"), "high_not_below_low"),
+            _row_check(
+                (_nn("adj_close") / _nn("close_split_adjusted")) >= 0.1, "adj_ratio_not_tiny"
+            ),
+            _row_check(_nn("date").dt.weekday() <= 5, "date_is_weekday"),
+        ]
+        return pa.DataFrameSchema(cols, checks=checks, strict=False, name=f"{table}_warnings")
+    if table == "companies":
+        cols = {"isin": pa.Column(pl.String, pa.Check.str_matches(ISIN_RE), nullable=True)}
+        return pa.DataFrameSchema(cols, strict=False, name="companies_warnings")
+    return None
+
+
+def contract_failures(
+    table: str, df: pl.DataFrame, as_of: dt.date
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """(errores, avisos) del contrato de una tabla; vacíos si cumple."""
+    errors = _failures(error_schema(table, as_of), df)
+    ws = warning_schema(table)
+    warns = _failures(ws, df) if ws is not None else errors.clear()
+    return errors, warns

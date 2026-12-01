@@ -28,6 +28,7 @@ from stockpredictor.quality.schemas import (
 CONFIDENCE = ("high", "medium", "low")
 EVENT_KINDS_INPUT = ("split", "dividend")
 RETURN_TYPES = ("price", "total")
+VERIFICATION_KINDS = ("close_raw", "available_at")
 CURRENCY_RE = r"^[A-Z]{3}$"
 ISIN_RE = r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
 PAIR_RE = r"^[A-Z]{6}$"
@@ -76,6 +77,10 @@ def _column_checks() -> dict[str, dict[str, list[pa.Check]]]:
         "index_level": {"level": [pos], "return_type": [pa.Check.isin(RETURN_TYPES)]},
         "fx": {"pair": [pa.Check.str_matches(PAIR_RE)], "rate": [pos]},
         "calendar": {},
+        "verification_points": {
+            "kind": [pa.Check.isin(VERIFICATION_KINDS)],
+            "value": [pa.Check.gt(0)],
+        },
     }
 
 
@@ -135,6 +140,20 @@ def _row_checks() -> dict[str, list[pa.Check]]:
                 .then(_nn("is_restated").fill_null(True))
                 .otherwise(True),
                 "later_version_is_restated",
+            ),
+        ],
+        "verification_points": [
+            _row_check(
+                pl.when(_nn("kind") == "close_raw")
+                .then(_nn("value").is_not_null())
+                .otherwise(True),
+                "close_raw_point_has_value",
+            ),
+            _row_check(
+                pl.when(_nn("kind") == "available_at")
+                .then(_nn("date_value").is_not_null())
+                .otherwise(True),
+                "available_at_point_has_date_value",
             ),
         ],
         "index_membership": [

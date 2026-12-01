@@ -40,6 +40,8 @@ stockpredictor/
 │   │   ├── cnmv.py              # Fundamentales IBEX (F1), ESEF/XBRL y PDF
 │   │   └── cache.py             # Evita descargas repetidas, registra proveedor y fecha
 │   ├── interim/                 # raw -> interim: todas las versiones con available_at (bitemporal) (vacío)
+│   ├── intake/                  # Paquete de entrada (ADR 0062): plantillas, ingesta CSV/Parquet y conversión de interim legado
+│   ├── validation/              # Validación L0-L5 del paquete, veredicto por uso y compuerta (`gate.py`) de build-dataset/train-eval/predict-baselines
 │   ├── quality/                 # Contratos y control de calidad de datos (no confundir con validación de modelos)
 │   │   ├── schemas.py           # Esquemas por tabla (pandera sobre polars) con schema_version; incluye panel, features y predicciones
 │   │   └── quality_checks.py    # Duplicados, huecos, outliers contables, identidades (Activos = Pasivo + Equity)
@@ -115,6 +117,7 @@ stockpredictor/
 | `data/raw` | Fuente de verdad inmutable: permite reconstruir todo y auditar proveedores. |
 | `extraction/` | Un conector por tipo de dato, con proveedor intercambiable. |
 | `quality/` | Detecta datos rotos antes de entrar al pipeline. |
+| `intake/`, `validation/` | Contrato de datos de entrada por mercado, validación en seis niveles y veredicto apto/no apto por uso; ninguna etapa entrena ni predice sin él (ADR 0062). |
 | `universe/` | Composición histórica de índices: evita el sesgo de supervivencia por usar solo los constituyentes actuales. |
 | `transform/` | Alineación point-in-time, TTM, nulos, winsorizing y normalización. Aislado para testear el anti look-ahead. |
 | `features/` | Ratios y técnicos; única implementación, usada por entrenamiento e inferencia. |

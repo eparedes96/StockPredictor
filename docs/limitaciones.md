@@ -110,5 +110,11 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **Colinealidad:** ROA, ROE y margen neto comparten numerador; ≈ 6 factores efectivos en las ocho. El sector histórico no existe, así que nada controla efectos de sector.
 - **Cobertura:** 67-76 % de filas con las ocho entre no financieras en 2010-2016; el crecimiento necesita un año más de historia que el TTM.
 
+## Datos de entrada externos y compuerta (ADR 0062)
+- **El validador no prueba que los datos sean verdaderos.** No puede comprobar que `available_at` sea la fecha real, que la composición del índice esté completa, que `close_raw` sea el cierre real ni que los precios ajustados no incorporen información posterior; solo detecta inconsistencias. Cada veredicto lo lista.
+- **El camino manual aún no alimenta el pipeline.** `build-dataset`, `train-eval` y `predict-baselines` siguen leyendo el interim de precios y `data/reference`; la compuerta enlaza el veredicto con el interim a través de `source_interim_hash` (paquete creado con `export-legacy-package`). Falta un adaptador paquete → interim para entrenar con un paquete cargado a mano (otro mercado u otro índice) sin pasar por los extractores; los contratos legados limitan `PRICE_SOURCES` y `EVENT_SOURCES` a Yahoo y Bolsamanía, y ensancharlos requiere ADR.
+- **`--legacy-no-gate`** es la salida explícita para datos sin veredicto (p. ej. el interim semanal de `refresh-prices`, que no deriva de un paquete validado). Queda anotada como `input_gate.mode = legacy_no_gate` en el dataset y el run; un resultado con esa marca no cuenta como validado por el contrato.
+- **Paquete del IBEX convertido del interim:** `has_verified_close_raw` queda en `false` (no hay 10 cierres reales verificados de forma independiente), `delisting_date` e `isin` vacíos, `available_at_origin = estimated` (sin fundamentales en P-TECH) y `is_reconstructed` verdadero donde la confianza de la composición no es alta. Veredicto: APTO con etiqueta (sesgo de supervivencia, nulos de `adj_close` y avisos de saltos sin evento).
+
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

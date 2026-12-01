@@ -372,11 +372,13 @@ def leakage_probe(
             )
         ).filter(pl.col("date") <= cut)
         for name, other in (("truncado", trunc), ("alterado", bumped)):
-            if ref.shape != other.shape or not ref.equals(other, null_equal=True):
+            # una empresa que aún no cotiza en el corte no existe en la tabla truncada: no es fuga
+            ref_c = ref.filter(pl.col("company_id").is_in(other["company_id"].unique()))
+            if ref_c.shape != other.shape or not ref_c.equals(other, null_equal=True):
                 try:
                     from polars.testing import assert_frame_equal
 
-                    assert_frame_equal(ref, other, check_exact=False, abs_tol=1e-9)
+                    assert_frame_equal(ref_c, other, check_exact=False, abs_tol=1e-9)
                 except AssertionError:
                     return [
                         _f(

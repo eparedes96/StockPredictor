@@ -175,6 +175,65 @@ TARGET_COLUMNS = (
 )
 
 
+def fundamentals_schema() -> pa.DataFrameSchema:
+    """Columnas de fundamentales añadidas al dataset (FS-5, ADR 0058): valor, rango y estado."""
+    from stockpredictor.features import fundamentals as ff
+
+    cols: dict[str, pa.Column] = {
+        "company_id": pa.Column(pl.String, nullable=False),
+        "date": pa.Column(pl.Date, nullable=False),
+        "is_financial": pa.Column(pl.Boolean, nullable=False),
+    }
+    for f in ff.FEATURE_NAMES:
+        cols[f] = pa.Column(pl.Float64, _finite(f), nullable=True)
+        cols[f"{f}_rank"] = pa.Column(
+            pl.Float64,
+            [_finite(f"{f}_rank"), pa.Check.in_range(-0.5 - RANK_TOL, 0.5 + RANK_TOL)],
+            nullable=True,
+        )
+        cols[f"{f}_status"] = pa.Column(pl.String, pa.Check.isin(ff.STATUSES), nullable=False)
+    checks = [
+        _row_check(
+            pl.when(pl.col(f"{f}_rank").is_not_null())
+            .then(pl.col(f).is_not_null())
+            .otherwise(True),
+            f"{f}_rank_requires_{f}",
+        )
+        for f in ff.FEATURE_NAMES
+    ] + [
+        # un valor presente solo es posible con estado ok (el resto de estados anulan la feature)
+        _row_check(
+            pl.when(pl.col(f).is_not_null()).then(pl.col(f"{f}_status") == "ok").otherwise(True),
+            f"{f}_present_implies_status_ok",
+        )
+        for f in ff.FEATURE_NAMES
+    ]
+    return pa.DataFrameSchema(
+        cols,
+        checks=checks,
+        unique=list(KEY),
+        strict=True,
+        ordered=False,
+        name="dataset_fundamentals",
+    )
+
+
+def validate_fundamentals(df: pl.DataFrame) -> None:
+    """Valida las columnas de fundamentales de un dataset ampliado (FS-5)."""
+    from stockpredictor.features import fundamentals as ff
+
+    cols = [
+        *KEY,
+        "is_financial",
+        *ff.FEATURE_NAMES,
+        *[f"{f}_rank" for f in ff.FEATURE_NAMES],
+        *ff.STATUS_COLUMNS,
+    ]
+    failures = _failures(fundamentals_schema(), df.select(cols))
+    if failures.height:
+        raise DataContractError("dataset_fundamentals", failures)
+
+
 def validate_dataset(df: pl.DataFrame) -> None:
     """Valida las dos tablas del dataset; lanza ``DataContractError`` ante un fallo."""
     for name, schema, cols in (

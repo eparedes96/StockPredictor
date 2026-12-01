@@ -1,0 +1,2 @@
+# MH-3: costes y rotación por horizonte (IBEX, solo precios)
+**Con sesgo de supervivencia; costes = supuesto; descriptivo.** Generado con `stockpredictor report-mh3 --interim-dir data/interim/prices/143fa5ab0f3395d1` (código en `evaluation/mh3.py` y `evaluation/mh3_run.py`; decisión en ADR 0052). `informe.md` trae los cuadros de rotación, ventaja bruta y neta y break-even (pb por lado) por horizonte y baseline; `resultados.csv` es la tabla completa; `run.json` guarda hashes, configuración y commit padre. Test final no abierto.

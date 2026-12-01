@@ -176,4 +176,4 @@ def test_check_freshness_weekday_arithmetic():
 
 def test_config_loads():
     s = ib.Settings.load()
-    assert s.horizons == (90, 365) and s.max_stale_weekdays == 3 and s.min_names == 10
+    assert s.horizons == (30, 90, 182, 365) and s.max_stale_weekdays == 3 and s.min_names == 10

@@ -10,3 +10,5 @@ Registro de lo que **entrena, evalúa o consulta el test** (ADR 0015). Es eviden
 Los resúmenes de ejecución de las etapas del pipeline (`fetch`, `transform`, `features`, `dataset`, `predict`, `monitor`, calidad) van en `runs/`, no aquí.
 
 CV-11 (ADR 0048): réplica a h365 de CV-9 (`cv9_ibex35_h365_lightgbm_fixed_smoke_*`) y de CV-10 (`cv10_ibex35_h365_*`). El informe del corte vertical vive en `docs/informes/corte_vertical/`.
+
+MH-4 (ADR 0060): `mh4_<universo>_h<N>_<hash>/` con `run.json` y `predictions.parquet` (fuera de git) de `ridge_price` en h30, h90, h182 y h365. A h90 y h365 reutiliza los hashes de FS-5 (sin gasto); h30 y h182 gastan un hash exploratorio cada uno.

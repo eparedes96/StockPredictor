@@ -10,7 +10,7 @@ effect_of_interest_rankic: 0.05          # extremo alto del rango 0,02-0,05 cita
 go_no_go:                                # ADR 0027; por hito, no por fecha
   mde_threshold_rankic: 0.05
   hours_budget_after_p1_0: null          # lo fija Enrique; no bloquea el corte vertical
-  hours_budget_after_vertical_cut: null
+  hours_budget_after_vertical_cut: "sustituido por presupuesto en iteraciones (coordinador, 2026-11-30); ver phase2_signal.iteration_budget"
 # Viabilidad (ADR 0007)
 viable_min_windows: 10
 exploratory_min_windows: 4
@@ -82,3 +82,116 @@ vertical_cut:
     metric: mean_traded_value_20_sessions   # valor negociado medio de 20 sesiones, causal, moneda local
     min_value_eur: 1000000              # supuesto; peseta a EUR con 166,386 si hiciera falta
     no_volume_policy: not_filterable    # close_only (Bolsamania) sin volumen: marcado, fuera del filtro
+
+# --- Fase 2 de señal: fundamentales, multihorizonte y Mercado Continuo (ADR 0049, 0050 y 0051) ---
+# Firmada el 2026-11-30, antes de cualquier extracción de fundamentales y de cualquier metrica de modelo de la fase.
+# Las cantidades del corte vertical de arriba no se tocan. Cambiar algo de este bloque tras la primera ejecucion
+# de FS-5 es un hash de configuracion nuevo y exige ADR nuevo. `load_phase2` falla si falta o es null cualquier valor.
+phase2_signal:
+  signed_on: "2026-11-30"
+  signed_by_adr: "0051"
+  # Presupuesto en iteraciones de hilo en lugar de horas (decision del coordinador, 2026-11-30).
+  iteration_budget:
+    fs1_max_extractor_attempts: 2          # tras 2 intentos con cobertura IBEX < plan_b_min_years_fundamentals en > 1/3 de miembros: parar e informar
+    fs1_stop_member_fraction: 0.3333
+  # Horizontes con rol (ADR 0050). configs/horizons.yaml repite estos roles (MH-1) y load_phase2 falla si no coinciden.
+  horizons:
+    confirmatory_days: [90, 365]
+    exploratory_days: [30, 182]            # "medio año" = 182 dias naturales (26 semanas)
+    descriptive_days: [1500]
+    primary_confirmatory_days: 90
+  # Referencia y comparaciones (ADR 0023)
+  reference:
+    primary: low_vol_60                    # no la equiponderada (informe del corte vertical)
+    secondary: ridge_rank_8f               # Ridge de 8 features de precio ya archivado
+  # Candidatos cerrados de FS-5. Rejilla de alfa fija como en el corte vertical.
+  candidates:
+    - id: ridge_price                      # = ridge_rank_8f del corte vertical; hash ya gastado, sin trial nuevo
+      features: [ret_21d, ret_63d, ret_126d, momentum_12_1, vol_20, vol_60, dist_ma_50, dist_ma_200]
+    - id: ridge_fund
+      features: [roe_ttm, roa_ttm, net_margin_ttm, debt_to_assets, revenue_growth_yoy, net_income_growth_yoy, accruals_to_assets, days_since_report]
+    - id: ridge_price_fund
+      features: [ret_21d, ret_63d, ret_126d, momentum_12_1, vol_20, vol_60, dist_ma_50, dist_ma_200, roe_ttm, roa_ttm, net_margin_ttm, debt_to_assets, revenue_growth_yoy, net_income_growth_yoy, accruals_to_assets, days_since_report]
+  candidate_settings:
+    model: ridge
+    normalization: rank
+    alpha_grid: [0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0]
+    imputation: median_train_only
+    lightgbm: not_a_candidate              # solo reabrible con ADR nuevo y presupuesto
+  # Lista cerrada de features de fundamentales. Ninguna se anade despues de ver una metrica.
+  fundamentals:
+    features:
+      roe_ttm: {formula: "resultado_neto_ttm / patrimonio_medio", scale: ratio}
+      roa_ttm: {formula: "resultado_neto_ttm / activos_medios", scale: ratio}
+      net_margin_ttm: {formula: "resultado_neto_ttm / ingresos_ttm", scale: ratio}
+      debt_to_assets: {formula: "deuda_financiera / activos_totales", scale: ratio}
+      revenue_growth_yoy: {formula: "ingresos_ttm / ingresos_ttm_hace_1_ano - 1", scale: ratio}
+      net_income_growth_yoy: {formula: "(resultado_neto_ttm - resultado_neto_ttm_hace_1_ano) / abs(resultado_neto_ttm_hace_1_ano)", scale: ratio}
+      accruals_to_assets: {formula: "(resultado_neto_ttm - flujo_caja_operativo_ttm) / activos_medios", scale: ratio}
+      days_since_report: {formula: "dias naturales desde available_at del ultimo informe", scale: days}
+    null_policy:
+      denominator_non_positive: nan_plus_indicator    # nunca inf (CLAUDE.md seccion 4)
+      not_applicable_vs_not_reported_vs_extraction_error: distinct
+      missing_after_staleness: nan_plus_indicator
+      linear_models: median_train_only
+    financial_entities:                    # bancos y aseguradoras: conjunto propio, sin deuda ni EBITDA
+      list_file: data/reference/financial_entities.csv   # se crea en FS-2, antes de calcular ninguna metrica de modelo
+      features: [roe_ttm, net_income_growth_yoy, days_since_report]
+      not_applicable_features: [roa_ttm, net_margin_ttm, debt_to_assets, revenue_growth_yoy, accruals_to_assets]
+    valuation_features: disabled           # P/E, P/B, P/S, dividend yield: regla 4 y ADR 0013, hasta V3 y V4 (docs/verificaciones.md)
+    historical_sector_as_feature: forbidden   # solo existe el sector actual: look-ahead leve
+    multicollinearity_report_before_training: required   # VIF y factores efectivos; sin umbral que cambie el diseno
+  # Anti look-ahead de fundamentales (reglas 1 y 2)
+  availability:
+    published_after_close_valid_from: next_session
+    conservative_delay:
+      rule: max(fallback_days, percentile_95_of_observed_delays_before_reserved_block)
+      fallback_days: 122                   # supuesto: 4 meses; el plazo legal del anual NO esta verificado (el del primer semestre, 3 meses desde 2015, si)
+      percentile: 95
+    max_staleness_days: 400                # un ciclo anual (365) mas 35 dias de margen; pasado eso falta un informe y la feature es NaN. No calibrado con datos
+    ttm_semiannual: only_where_three_periods_exist   # anual previo + semestre actual - mismo semestre previo; si no, NaN + indicador
+  # Presupuesto de trials, ACUMULADO por horizonte confirmatorio (ADR 0050). Incluye lo gastado en el corte vertical.
+  trial_budget:
+    max_config_hashes_total_confirmatory: 10     # techo por horizonte: mas diluye la correccion
+    spent_before_phase2: {90: 4, 365: 2}         # hashes con metricas de validacion, memoria CV-11
+    planned: {fs5: 3, co2: 3}                    # por horizonte: ridge_fund, ridge_price_fund y 1 de reserva en FS-5; los mismos 3 en el Continuo
+    max_config_hashes_total_exploratory: 4       # h30 y h182, por horizonte; solo si MH-2 y MH-3 los declaran viables
+    universe_change_counts_as_new_hash: true     # el Continuo comparte periodo y ciclo con el IBEX
+    exceeding: adr_required
+  # Familia de contrastes y correccion (ADR 0051)
+  multiplicity:
+    confirmatory_family: [{candidate: ridge_price_fund, against: low_vol_60, horizon_days: 90}, {candidate: ridge_price_fund, against: low_vol_60, horizon_days: 365}]
+    method: holm
+    alpha_familywise: 0.05
+    p_value_source: block_bootstrap_of_rankic_difference    # bloque >= N dias; por submuestras no solapadas como contraste principal (ADR 0022)
+    secondary_contrasts: [{candidate: ridge_price_fund, against: ridge_price}, {candidate: ridge_fund, against: low_vol_60}]   # se informan, sin afirmacion de superioridad
+    deflation_report: bonferroni_by_total_hashes_at_horizon   # columna adicional "robusto"; NO es la condicion de exito
+    horizon_curve:                          # MH-4
+      method: max_statistic_block_permutation_over_horizons
+      fallback: holm_over_horizons
+      horizons_days: [30, 90, 182, 365]
+      show_corrected_and_uncorrected: true
+      claims_allowed_only_for: confirmatory
+  # Metrica por horizonte (ADR 0022); sobre y_cs
+  primary_metric:
+    name: rankic_mean_non_overlapping_subsamples_all_offsets
+    target: y_cs
+    secondary: [rankic_mean_all_dates, block_bootstrap, permutation]
+  # Criterio de exito de FS-5 (plan seccion 7), fijado antes de mirar nada
+  success_criterion:
+    candidate: ridge_price_fund
+    against: low_vol_60
+    requires:
+      - holm_rejects_in_family_at_alpha_familywise
+      - rankic_difference_positive
+      - net_return_difference_positive      # conjunto comun de filas; costes escenario `mid`, regimen `today`
+    net_cost_scenario: mid
+    net_cost_regime: today
+    label_if_met: "consistente, no confirmado"
+    label_if_not_met: "los fundamentales no aportan sobre baja volatilidad 60"
+    final_test_opened: false
+  stops:
+    - fs1_extractor_budget
+    - trial_budget_exhausted
+    - h30_not_viable_net_archive_without_training
+  frozen_after_first_metric: [y_cs, alpha_grid, features, candidates, reference, success_criterion]

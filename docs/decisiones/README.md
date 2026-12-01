@@ -63,3 +63,18 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0046 | LightGBM como prueba de interfaz, hiperparámetros fijos (CV-9) | Coordinador | CV-9 |
 | 0047 | Backtest con costes y liquidez (CV-10) | Coordinador | CV-10 |
 | 0048 | Informe del corte vertical y réplica a h365 (CV-11) | Coordinador | CV-11 |
+| 0049 | Go/no-go 2 revisado: fundamentales, multihorizonte y Continuo | Coordinador (delegado) | FS-0 |
+| 0050 | Horizontes con roles y presupuesto de pruebas acumulado (modifica 0030 y 0038) | Coordinador (delegado) | FS-0 |
+| 0051 | Pre-registro de la fase de señal | Coordinador (delegado) | FS-0 |
+| 0052 | Costes y rotación por horizonte (MH-3) | Coordinador (delegado) | MH-3 |
+| 0053 | Universo del Mercado Continuo por liquidez point-in-time | Coordinador (delegado) | CO-1 |
+| 0054 | Extractor del IPP de la CNMV y cobertura medida del IBEX | Coordinador (delegado) | FS-1 |
+| 0055 | Contrato e interim de fundamentales | Coordinador (delegado) | FS-2 |
+| 0056 | Alineación point-in-time de fundamentales | Coordinador (delegado) | FS-3 |
+| 0057 | Features de fundamentales | Coordinador (delegado) | FS-4 |
+| 0058 | Normalización por rango e imputación de fundamentales | Coordinador (delegado) | FS-5 |
+| 0059 | Ablación pre-registrada de FS-5 | Coordinador (delegado) | FS-6 |
+| 0060 | Curva de horizontes de MH-4 y gasto de hashes | Coordinador (delegado) | MH-4 |
+| 0061 | Modelos de precio en el Mercado Continuo líquido | Coordinador (delegado) | CO-2 |
+| 0062 | Datos de entrada externos y capa de validación | Coordinador (delegado) | VI-0 |
+| 0063 | Adaptador paquete → interim (VI-8) | Coordinador (delegado) | VI-8 |

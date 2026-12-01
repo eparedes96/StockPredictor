@@ -22,6 +22,8 @@ from typing import Any
 
 import yaml
 
+from stockpredictor import horizons as horizons_cfg
+
 CONFIG_DIR = Path(__file__).resolve().parents[3] / "configs"
 SURVIVORSHIP_LABEL = "con sesgo de supervivencia"
 FEATURES_CODE_VERSION = "cv3"  # sube si cambia la fórmula de una técnica sin cambiar su entrada
@@ -64,7 +66,7 @@ def baseline_definitions(
     """Definiciones de los tres baselines transversales y del componente de mercado."""
     feats = _cfg("features.yaml", config_dir)
     pre = _cfg("preregistered.yaml", config_dir)
-    hz = _cfg("horizons.yaml", config_dir)
+    hz = horizons_cfg.load(config_dir)
     tech = feats["technical"]["features"]
     norm = feats["normalization"]
     defs: list[ModelDef] = []
@@ -102,7 +104,7 @@ def baseline_definitions(
                     "model_id": MARKET_MODEL_ID,
                     "kind": "market_return",
                     "definition": "media expansiva de y_med con label_end_date <= t (ADR 0029)",
-                    "decision_date_sampling": hz["decision_date_sampling"][h],
+                    "decision_date_sampling": hz.sampling[h],
                     "min_names_per_date": pre["min_eligible_names_per_date"],
                     "universe_id": universe_id,
                     "features_code_version": FEATURES_CODE_VERSION,

@@ -40,6 +40,8 @@ stockpredictor/
 │   │   ├── cnmv.py              # Fundamentales IBEX (F1), ESEF/XBRL y PDF
 │   │   └── cache.py             # Evita descargas repetidas, registra proveedor y fecha
 │   ├── interim/                 # raw -> interim: todas las versiones con available_at (bitemporal) (vacío)
+│   ├── intake/                  # Paquete de entrada (ADR 0062): plantillas, ingesta CSV/Parquet y conversión de interim legado ; el adaptador paquete → interim (`import-package`) vive en `interim/from_package.py`
+│   ├── validation/              # Validación L0-L5 del paquete, veredicto por uso y compuerta (`gate.py`) de build-dataset/train-eval/predict-baselines
 │   ├── quality/                 # Contratos y control de calidad de datos (no confundir con validación de modelos)
 │   │   ├── schemas.py           # Esquemas por tabla (pandera sobre polars) con schema_version; incluye panel, features y predicciones
 │   │   └── quality_checks.py    # Duplicados, huecos, outliers contables, identidades (Activos = Pasivo + Equity)
@@ -48,6 +50,7 @@ stockpredictor/
 │   │   └── membership.py        # Miembros vigentes en cada fecha; sector y bolsa vigentes
 │   ├── transform/               # 2a. Alineación point-in-time y tratamiento (compartido con inferencia)
 │   │   ├── calendar.py          # Calendarios Parquet por mercado (sin asumir mercado único)
+│   │   ├── fundamentals.py      # FS-3: sesión siguiente, versión conocida, TTM semestral, ámbito y obsolescencia (ADR 0056)
 │   │   ├── base.py, versions.py, shares.py, market_series.py   # protocolo fit/transform/save/load, versión vigente, acciones, series de otro calendario
 │   │   ├── align.py             # merge_asof por available_at, ffill por empresa, days_since_report; price_for_returns en el panel
 │   │   ├── ttm.py               # TTM y crecimiento YoY
@@ -114,6 +117,7 @@ stockpredictor/
 | `data/raw` | Fuente de verdad inmutable: permite reconstruir todo y auditar proveedores. |
 | `extraction/` | Un conector por tipo de dato, con proveedor intercambiable. |
 | `quality/` | Detecta datos rotos antes de entrar al pipeline. |
+| `intake/`, `validation/` | Contrato de datos de entrada por mercado, validación en seis niveles y veredicto apto/no apto por uso; ninguna etapa entrena ni predice sin él (ADR 0062). |
 | `universe/` | Composición histórica de índices: evita el sesgo de supervivencia por usar solo los constituyentes actuales. |
 | `transform/` | Alineación point-in-time, TTM, nulos, winsorizing y normalización. Aislado para testear el anti look-ahead. |
 | `features/` | Ratios y técnicos; única implementación, usada por entrenamiento e inferencia. |

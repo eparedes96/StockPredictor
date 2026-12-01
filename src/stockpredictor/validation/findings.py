@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 ERROR, WARNING, INFO = "error", "warning", "info"
 LEVELS = ("L0", "L1", "L2", "L3", "L4", "L5")
@@ -41,6 +42,7 @@ class Finding:
 @dataclass
 class Report:
     findings: list[Finding] = field(default_factory=list)
+    metrics: dict[str, Any] = field(default_factory=dict)  # cifras que L5 compara con umbrales
 
     def add(self, f: Finding | None) -> None:
         if f is not None:

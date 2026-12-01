@@ -287,7 +287,7 @@ FUNDAMENTAL_SCOPES = ("consolidated", "individual")
 FUNDAMENTAL_PERIOD_TYPES = ("half_year", "year")
 # Nulos (CLAUDE.md, sección 4): distinguir los tres motivos, nunca un NaN mudo.
 VALUE_STATUSES = ("ok", "not_applicable", "not_reported", "extraction_error")
-AVAILABLE_AT_SOURCES = ("cnmv_detail", "estimated_conservative", "invented_test")
+AVAILABLE_AT_SOURCES = ("cnmv_detail", "package", "estimated_conservative", "invented_test")
 FILING_PARSE_STATUSES = ("ok", "no_xbrl", "extraction_error")
 IDENTITY_WARN_REL_TOL = 0.005  # activo frente a pasivo + patrimonio: aviso por encima del 0,5 %
 

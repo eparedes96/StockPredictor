@@ -1,6 +1,6 @@
 # 0064 · Fundamentales por paquete (P-FUND de punta a punta)
 
-**Estado:** aceptado por el coordinador (delegado) y ejecución aprobada por Enrique el 2026-12-01. Pendiente de revisión de Enrique.
+**Estado:** aceptado por el coordinador (delegado) y ejecución aprobada por Enrique el 2026-12-01. Implementado (F-1 a F-5); equivalencia con el camino legado comprobada en `docs/informes/fundamentales_paquete/equivalencia.md`. Pendiente de revisión de Enrique.
 
 **Contexto.** El ADR 0062 definió el perfil P-FUND y el validador lo evalúa, pero el flujo no lo consume: `export-legacy-package` solo convierte precios, `import-package` ignora `fundamentals_reported` y `build-dataset --fundamentals-dir` solo lee el interim legado de la CNMV. Además el contrato no trae `period_start`, que `transform/fundamentals.py` usa para la duración del periodo, ni la marca de entidad financiera (ADR 0025), que sale de `data/reference/financial_entities.csv`. Ni `build-dataset --fundamentals-dir` ni `ablation-fundamentals` pasan por la compuerta.
 
@@ -10,7 +10,7 @@
 - **Sin tabla `fundamentals_filings` en el contrato.** La alineación no la usa; `first_pub` del informe de cobertura sale de `min(available_at)`.
 - **Contrato v1 sin cambio de versión.** Las dos columnas nuevas son derivables u opcionales, y no hay paquetes reales persistidos con la forma anterior (el del IBEX se regenera con `export-legacy-package`).
 - **Adaptador** (F-3): `import-package` escribe también un interim de fundamentales en `data/interim/fundamentals/<hash>/` (mismo formato que el legado, con `source_package_hash`) si el paquete trae `fundamentals_reported` y el veredicto alcanza P-FUND. `available_at_source` admite `package`; `issuer_code`, `taxonomy` y `source_filing_id` (que el interim legado exige y el contrato de entrada no tiene) se rellenan con `package` o con una clave sintética, sin tocar valores, versiones ni fechas. La carpeta de salida es `data/interim/fundamentals/<hash>/` con `source_package_hash` en el manifiesto; el hash se deriva del `package_hash` y de la versión del adaptador.
-- **Compuerta** (F-4): `build-dataset --fundamentals-dir` exige veredicto de uso `train` con P-FUND alcanzado y enlace paquete ↔ interim de fundamentales (o `--legacy-no-gate`, anotado); `ablation-fundamentals` rechaza un dataset cuya tabla de fundamentales no lleve `input_gate`.
+- **Compuerta** (F-4): `build-dataset --fundamentals-dir` exige veredicto de uso `train` con P-FUND alcanzado y enlace paquete ↔ interim de fundamentales (o `--legacy-no-gate`, anotado); el veredicto debe haber alcanzado P-FUND y el `source_package_hash` del interim debe coincidir con el `package_hash` validado. `build-dataset` anota `fundamentals.gate` en el manifiesto del dataset; `ablation-fundamentals` rechaza un dataset cuya tabla de fundamentales no lo lleve (o usa `--legacy-no-gate`, anotado).
 - **Criterio de aceptación:** convertir el interim de la CNMV a paquete, importarlo y obtener la misma tabla de fundamentales del dataset que con `--fundamentals-dir` legado.
 - **Fuera de alcance:** trimestral (`period_type` sigue en `half_year` y `year`), conceptos nuevos, P-VAL, inferencia con fundamentales (el veredicto de `infer` sigue devolviendo P-TECH; se anota en `docs/limitaciones.md`).
 

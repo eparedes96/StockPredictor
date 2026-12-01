@@ -120,6 +120,8 @@ Clave: `company_id, scope, period_end, concept, version`
 | `is_restated` | Boolean | recomendada | La cifra es una reexpresión |
 | `is_test_data` | Boolean | obligatoria | Dato de prueba *(la ingesta la completa si falta)* No admite vacíos. |
 
+Flujo con fundamentales: `ingest-input --profile P-FUND` → `validate-input --profile P-FUND --out` → `import-package --fundamentals-out` (escribe el interim de fundamentales con `source_package_hash`) → `build-dataset --verdict --package --fundamentals-dir`. La compuerta exige P-FUND alcanzado y que el interim derive del mismo paquete (ADR 0064).
+
 ## `shares_outstanding` (opcional, desde P-VAL)
 Acciones en circulación con su fecha de disponibilidad; solo para valoraciones y tamaño.
 

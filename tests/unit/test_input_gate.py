@@ -185,6 +185,26 @@ def test_export_legacy_package_roundtrip_passes_gate(tmp_path: Path) -> None:
         gt.check_gate(out / "verdict.json", "train", interim_hash="otro")
 
 
+def test_export_drops_events_after_last_price_date(tmp_path: Path) -> None:
+    """Un evento con fecha ex posterior a la última barra no rompe el paquete (as_of = datos)."""
+    interim, ref, cfg, _tables = _legacy_inputs(tmp_path)
+    ev = pl.read_parquet(interim / "price_adjustment_events.parquet")
+    last = pl.read_parquet(interim / "prices_daily.parquet")["date"].max()
+    future = (
+        ev.filter(pl.col("event_kind") == "dividend")
+        .head(1)
+        .with_columns(date=pl.lit(last + dt.timedelta(days=3)))
+    )
+    pl.concat([ev, future]).write_parquet(interim / "price_adjustment_events.parquet")
+    out = tmp_path / "out"
+    convert_legacy.export_legacy_package(interim, ref, cfg, out)
+    m = json.loads((out / "manifest.json").read_text())
+    assert m["as_of"] == str(last) and m["provenance"]["events_after_as_of_dropped"] == 1
+    rep, v = validate_and_judge(out, "train", run_probe=False)
+    assert not rep.errors, rep.render()
+    assert v.status in ("APTO", "APTO_CON_ETIQUETA")
+
+
 # ---- VI-8: paquete manual → interim → dataset → entrenamiento, sin extractores (ADR 0063)
 def _fict_package(tmp: Path, **kw: object) -> tuple[Path, Path]:
     pkg = long_package(

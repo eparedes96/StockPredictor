@@ -75,3 +75,4 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0058 | Normalización por rango e imputación de fundamentales | Coordinador (delegado) | FS-5 |
 | 0059 | Ablación pre-registrada de FS-5 | Coordinador (delegado) | FS-6 |
 | 0060 | Curva de horizontes de MH-4 y gasto de hashes | Coordinador (delegado) | MH-4 |
+| 0061 | Modelos de precio en el Mercado Continuo líquido | Coordinador (delegado) | CO-2 |

@@ -210,6 +210,12 @@ def build_parser() -> argparse.ArgumentParser:
         "fundamentales (rango por fecha, estados; FS-6, ADR 0058). No cambia dataset_hash.",
     )
     bd.add_argument("--universe", default="ibex35")
+    bd.add_argument(
+        "--eligible",
+        type=Path,
+        default=REPO_ROOT / "data" / "universe" / "continuo" / "eligible.parquet",
+        help="solo con --universe continuo: eligible.parquet de build-continuo-universe (ADR 0053)",
+    )
     bd.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     bd.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
     te = sub.add_parser(
@@ -264,6 +270,21 @@ def build_parser() -> argparse.ArgumentParser:
     hc.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     hc.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     hc.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "mh4")
+    co2 = sub.add_parser(
+        "report-continuo-curve",
+        help="CO-2: ridge_price y baselines en el Continuo líquido (h30, h90, h182, h365), con "
+        "la misma corrección por familia que MH-4. Gasta hashes entre universos; --dry-run "
+        "no entrena.",
+    )
+    co2.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    co2.add_argument("--horizons", type=int, nargs="+", help="por defecto, los modelables")
+    co2.add_argument("--universe", default="continuo")
+    co2.add_argument("--permutations", type=int, default=1000)
+    co2.add_argument("--bootstrap", type=int, default=2000)
+    co2.add_argument("--dry-run", action="store_true", help="solo cuenta hashes nuevos")
+    co2.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
+    co2.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
+    co2.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "co2")
     bk = sub.add_parser(
         "backtest",
         help="Backtest con costes y liquidez sobre un run de CV-8 (CV-10, ADR 0047).",
@@ -820,10 +841,26 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
         if sha256_file(args.interim_dir / name) != inter["outputs"][name]["sha256"]:
             log.error("%s no coincide con el manifiesto del interim", name)
             return 2
-    intervals = membership.build_membership_intervals(
-        membership.load_events(args.universe), membership.load_code_map()
-    )
-    pfrom = membership.prices_from(args.universe)
+    extra_meta: dict[str, object] = {}
+    if args.universe == "continuo":
+        from stockpredictor.transform.panel import sessions_table
+        from stockpredictor.universe import continuo as co
+
+        ccfg = co.load_config()
+        pfrom = ccfg["prices_from"]
+        eligible = pl.read_parquet(args.eligible)
+        cal_c = sessions_table(target.price_table(prices.filter(pl.col("date") >= pfrom)))
+        intervals = co.eligibility_intervals(eligible, cal_c["date"].to_list())
+        extra_meta = {
+            "eligible_sha256": sha256_file(args.eligible),
+            "membership_source": ccfg["membership_source"],
+            "survivorship_label": ccfg["survivorship_label"],
+        }
+    else:
+        intervals = membership.build_membership_intervals(
+            membership.load_events(args.universe), membership.load_code_map()
+        )
+        pfrom = membership.prices_from(args.universe)
     min_el = int(pre["min_eligible_names_per_date"])
     df = asm.assemble(
         prices, intervals, pfrom, args.horizon, freq, min_el,
@@ -852,6 +889,7 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
         "events_sha256": inter["outputs"][ip.EVENTS_FILE]["sha256"],
         "config": cfg,
         "config_sha256": cfg_files,
+        **extra_meta,
         "config_hash": hashlib.sha256(
             json.dumps([cfg, cfg_files], sort_keys=True).encode()
         ).hexdigest()[:16],
@@ -985,6 +1023,49 @@ def _cmd_report_horizon_curve(args: argparse.Namespace) -> int:
         after[c["horizon"]] = {"hash": c["hash"], "new": c["new"], "after": n, "cap": c["cap"]}
     out = horizon_curve.run(runs, args.interim_dir, args.out_dir, after,
                             n_perm=args.permutations, n_boot=args.bootstrap)  # fmt: skip
+    log.info("informe en %s", out / "informe.md")
+    return 0
+
+
+def _cmd_report_continuo_curve(args: argparse.Namespace) -> int:
+    from stockpredictor import horizons as horizons_cfg
+    from stockpredictor.training import co2
+    from stockpredictor.training import run as tr
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    hs = args.horizons or list(horizons_cfg.load(REPO_ROOT / "configs").modelable)
+    ledger = args.experiments_dir / "trials_log.csv"
+
+    def dataset_dir(h: int) -> Path:
+        c = sorted((args.datasets_dir / args.universe / f"h{h}").glob("*/manifest.json"))
+        if len(c) != 1:
+            raise tr.InputMismatch(f"h{h}: {len(c)} datasets de {args.universe}")
+        return c[0].parent
+
+    try:
+        dirs = {h: dataset_dir(h) for h in hs}
+        plans = [co2.plan_hash(dirs[h], args.interim_dir, h, args.universe) for h in hs]
+        chk = co2.budget_check(plans, ledger)
+        for c in chk:
+            log.info(
+                "h%d (%s): hash %s %s (%d/%d entre universos)",
+                c["horizon"], c["role"], c["hash"],
+                "NUEVO" if c["new"] else "ya gastado", c["spent"], c["cap"],
+            )  # fmt: skip
+        if args.dry_run:
+            return 0
+        runs = {h: co2.run_horizon(dirs[h], args.interim_dir, args.experiments_dir, h,
+                                   universe=args.universe) for h in hs}  # fmt: skip
+    except (tr.TrialBudgetExceeded, tr.InputMismatch) as e:
+        log.error("%s", e)
+        return 2
+    from stockpredictor.evaluation import co2_report
+
+    out = co2_report.write_report(
+        runs, chk, tr.read_trials(ledger), args.interim_dir, args.out_dir,
+        REPO_ROOT / "docs" / "informes" / "mh4" / "curva.csv", args.permutations, args.bootstrap,
+    )  # fmt: skip
     log.info("informe en %s", out / "informe.md")
     return 0
 
@@ -1135,6 +1216,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_report_mh3(args)
     if args.command == "extract-prices-continuo":
         return _cmd_extract_continuo(args)
+    if args.command == "report-continuo-curve":
+        return _cmd_report_continuo_curve(args)
     if args.command == "build-continuo-universe":
         return _cmd_build_continuo_universe(args)
     if args.command == "report-continuo":

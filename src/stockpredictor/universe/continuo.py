@@ -65,6 +65,31 @@ def listing_intervals(prices: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def eligibility_intervals(eligible: pl.DataFrame, session_dates: list[dt.date]) -> pl.DataFrame:
+    """Intervalos ``company_id, valid_from, valid_to``: rachas de sesiones consecutivas elegibles.
+
+    ``valid_to`` es la primera sesión posterior a la racha (nulo si llega a la última sesión), de
+    modo que ``valid_from <= t < valid_to`` equivale a "elegible en la sesión ``t``" para toda
+    sesión ``t`` del calendario. Sirve para que el esqueleto del panel (``transform.panel``) use la
+    regla de liquidez como pertenencia (ADR 0053).
+    """
+    cal = pl.DataFrame({"date": sorted(set(session_dates))}).with_row_index("si")
+    nxt = cal.select(pl.col("si").alias("si_next"), pl.col("date").alias("next_date"))
+    e = eligible.join(cal, on="date", how="inner").sort("company_id", "si")
+    e = e.with_columns(
+        run=(pl.col("si").diff().over("company_id").fill_null(0) != 1).cum_sum().over("company_id")
+    )
+    runs = e.group_by("company_id", "run").agg(
+        valid_from=pl.col("date").min(), last_si=pl.col("si").max()
+    )
+    return (
+        runs.with_columns(si_next=pl.col("last_si") + 1)
+        .join(nxt, on="si_next", how="left")
+        .select("company_id", "valid_from", pl.col("next_date").alias("valid_to"))
+        .sort("company_id", "valid_from")
+    )
+
+
 def traded_value_median(
     prices: pl.DataFrame, prices_from: dt.date, rule: LiquidityRule | None = None
 ) -> pl.DataFrame:

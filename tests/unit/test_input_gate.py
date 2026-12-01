@@ -205,6 +205,54 @@ def test_export_drops_events_after_last_price_date(tmp_path: Path) -> None:
     assert v.status in ("APTO", "APTO_CON_ETIQUETA")
 
 
+def _legacy_fundamentals(tmp: Path, company_ids: list[str]) -> Path:
+    """Interim de fundamentales mínimo con el formato del legado (issuer_code, taxonomy...)."""
+    rows = []
+    for cid in company_ids:
+        for v, av in ((0, dt.date(2010, 8, 20)), (1, dt.date(2011, 3, 1))):
+            rows.append(
+                {
+                    "company_id": cid, "issuer_code": "X#GE", "scope": "consolidated",
+                    "period_start": dt.date(2010, 1, 1), "period_end": dt.date(2010, 6, 30),
+                    "period_type": "half_year", "fiscal_year": 2010, "concept": "revenue",
+                    "version": v, "value": 100.0 + v, "value_status": "ok", "currency": "EUR",
+                    "available_at": av, "available_at_estimated": False,
+                    "available_at_source": "cnmv_detail", "source_filing_id": f"{cid}{v}",
+                    "taxonomy": "ipp-gen-2008-01-01", "is_restated": v > 0,
+                    "first_release_value": 100.0, "is_test_data": False,
+                }
+            )  # fmt: skip
+    d = tmp / "fund"
+    d.mkdir()
+    pl.DataFrame(rows).write_parquet(d / "fundamentals_reported.parquet")
+    (d / "manifest.json").write_text(
+        json.dumps({"interim_hash": "fund0001", "inputs": {"snapshot": "2026-11-30"}}),
+        encoding="utf8",
+    )
+    return d
+
+
+def test_export_with_fundamentals_gives_p_fund_package(tmp_path: Path) -> None:
+    interim, ref, cfg, _tables = _legacy_inputs(tmp_path)
+    fund = _legacy_fundamentals(tmp_path, ["es_00", "es_01", "es_unknown"])
+    out = tmp_path / "out"
+    res = convert_legacy.export_legacy_package(interim, ref, cfg, out, fundamentals_dir=fund)
+    m = json.loads((out / "manifest.json").read_text())
+    assert m["source_fundamentals_interim_hash"] == "fund0001" and res["package_hash"]
+    f = pl.read_parquet(out / "fundamentals_reported.parquet")
+    assert set(f["company_id"]) == {"es_00", "es_01"}  # solo empresas de `companies`
+    assert f["period_start_derived"].to_list() == [False] * f.height  # la real, no derivada
+    assert sorted(f["version"].unique()) == [0, 1] and f["available_at"].min() == dt.date(
+        2010, 8, 20
+    )
+    comp = pl.read_parquet(out / "companies.parquet")
+    flags = dict(zip(comp["company_id"], comp["is_financial"], strict=True))
+    assert flags["es_00"] is False and flags.get("es_02") is None  # sin cifras: no se afirma
+    rep, v = validate_and_judge(out, "train", "P-FUND", run_probe=False)
+    assert not rep.errors, rep.render()
+    assert v.profiles["P-FUND"] in ("OK", "NO_APTO")  # aptitud real depende de la cobertura
+
+
 # ---- VI-8: paquete manual → interim → dataset → entrenamiento, sin extractores (ADR 0063)
 def _fict_package(tmp: Path, **kw: object) -> tuple[Path, Path]:
     pkg = long_package(

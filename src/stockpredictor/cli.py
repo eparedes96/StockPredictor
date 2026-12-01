@@ -408,6 +408,13 @@ def build_parser() -> argparse.ArgumentParser:
     el.add_argument("--out", type=Path, required=True)
     el.add_argument("--index", default="ibex35")
     el.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
+    el.add_argument(
+        "--fundamentals-dir",
+        type=Path,
+        default=None,
+        help="data/interim/fundamentals/<hash>: añade fundamentals_reported e is_financial "
+        "(perfil P-FUND; ADR 0064)",
+    )
 
     ip_ = sub.add_parser(
         "import-package",
@@ -1400,6 +1407,7 @@ def _cmd_export_legacy_package(args: argparse.Namespace) -> int:
         args.out,
         args.index,
         args.profile,
+        args.fundamentals_dir,
     )
     print(f"paquete en {args.out}; package_hash {res['package_hash']}")
     print(f"deriva del interim {res['source_interim_hash']}")

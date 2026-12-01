@@ -143,3 +143,32 @@ def check_fundamentals_gate(gate: Gate, fundamentals_manifest: dict[str, Any]) -
         "profile_achieved": gate.profile_achieved,
         "verdict_sha256": gate.verdict_sha256,
     }
+
+
+VAL_PROFILES = ("P-VAL",)
+
+
+def check_valuation_gate(gate: Gate, valuation_manifest: dict[str, Any]) -> dict[str, Any]:
+    """Las valoraciones solo entran si el veredicto alcanzó P-VAL y el interim de valoraciones
+    deriva del mismo paquete validado (``import-package``). Con ``--legacy-no-gate`` no se exige
+    nada, pero queda anotado (ADR 0065). Devuelve lo que se guarda en el manifiesto."""
+    if gate.mode == LEGACY:
+        return {"mode": LEGACY}
+    if gate.profile_achieved not in VAL_PROFILES:
+        raise GateError(
+            f"el veredicto alcanza el perfil {gate.profile_achieved!r}; las valoraciones exigen "
+            f"P-VAL: valida un paquete con shares_outstanding y verification_points "
+            f"(--profile P-VAL)"
+        )
+    src = valuation_manifest.get("source_package_hash")
+    if src != gate.package_hash:
+        raise GateError(
+            f"el interim de valoraciones no deriva del paquete validado (declara {src!r}, el "
+            f"veredicto es de {gate.package_hash!r}); créalo con `import-package`"
+        )
+    return {
+        "mode": "verdict",
+        "package_hash": gate.package_hash,
+        "profile_achieved": gate.profile_achieved,
+        "verdict_sha256": gate.verdict_sha256,
+    }

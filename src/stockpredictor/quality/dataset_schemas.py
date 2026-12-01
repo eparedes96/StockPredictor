@@ -218,6 +218,48 @@ def fundamentals_schema() -> pa.DataFrameSchema:
     )
 
 
+def valuation_schema() -> pa.DataFrameSchema:
+    """Columnas de valoración añadidas al dataset (ADR 0065): valor, rango y estado."""
+    from stockpredictor.features import valuation as fv
+
+    cols: dict[str, pa.Column] = {
+        "company_id": pa.Column(pl.String, nullable=False),
+        "date": pa.Column(pl.Date, nullable=False),
+        "market_cap": pa.Column(pl.Float64, [_finite("market_cap")], nullable=True),
+    }
+    for f in fv.FEATURE_NAMES:
+        cols[f] = pa.Column(pl.Float64, _finite(f), nullable=True)
+        cols[f"{f}_rank"] = pa.Column(
+            pl.Float64,
+            [_finite(f"{f}_rank"), pa.Check.in_range(-0.5 - RANK_TOL, 0.5 + RANK_TOL)],
+            nullable=True,
+        )
+        cols[f"{f}_status"] = pa.Column(pl.String, pa.Check.isin(fv.STATUSES), nullable=False)
+    checks = [
+        _row_check(
+            pl.when(pl.col(f"{f}_rank").is_not_null())
+            .then(pl.col(f).is_not_null())
+            .otherwise(True),
+            f"{f}_rank_requires_{f}",
+        )
+        for f in fv.FEATURE_NAMES
+    ] + [
+        _row_check(
+            pl.when(pl.col(f).is_not_null()).then(pl.col(f"{f}_status") == "ok").otherwise(True),
+            f"{f}_present_implies_status_ok",
+        )
+        for f in fv.FEATURE_NAMES
+    ]
+    return pa.DataFrameSchema(
+        cols,
+        checks=checks,
+        unique=list(KEY),
+        strict=True,
+        ordered=False,
+        name="dataset_valuation",
+    )
+
+
 def validate_fundamentals(df: pl.DataFrame) -> None:
     """Valida las columnas de fundamentales de un dataset ampliado (FS-5)."""
     from stockpredictor.features import fundamentals as ff
@@ -256,3 +298,19 @@ def validate_dataset(df: pl.DataFrame) -> None:
         failures = _failures(schema, df.select(cols))
         if failures.height:
             raise DataContractError(name, failures)
+
+
+def validate_valuation(df: pl.DataFrame) -> None:
+    """Valida las columnas de valoración de un dataset ampliado (ADR 0065)."""
+    from stockpredictor.features import valuation as fv
+
+    cols = [
+        *KEY,
+        "market_cap",
+        *fv.FEATURE_NAMES,
+        *[f"{f}_rank" for f in fv.FEATURE_NAMES],
+        *fv.STATUS_COLUMNS,
+    ]
+    failures = _failures(valuation_schema(), df.select(cols))
+    if failures.height:
+        raise DataContractError("dataset_valuation", failures)

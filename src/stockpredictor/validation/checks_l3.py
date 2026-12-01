@@ -77,10 +77,72 @@ def _unknown_companies(tables: dict[str, pl.DataFrame]) -> list[Finding]:
     return out
 
 
+# Conceptos que banca y seguros no informan con sentido comparable (ADR 0025).
+FINANCIAL_NA_CONCEPTS = (
+    "revenue",
+    "cash",
+    "financial_debt",
+    "operating_cash_flow",
+    "depreciation_amortization",
+)
+
+
+def _financial_flag(tables: dict[str, pl.DataFrame]) -> list[Finding]:
+    """``companies.is_financial``: obligatoria con fundamentales y coherente con los n/a."""
+    if "companies" not in tables or "fundamentals_reported" not in tables:
+        return []
+    comp, fund = tables["companies"], tables["fundamentals_reported"]
+    with_fund = set(fund["company_id"].unique().to_list())
+    flag = comp.select("company_id", "is_financial")
+    missing = sorted(
+        flag.filter(pl.col("company_id").is_in(with_fund) & pl.col("is_financial").is_null())[
+            "company_id"
+        ].to_list()
+    )
+    out: list[Finding] = []
+    if missing:
+        out.append(
+            _f(
+                "FINANCIAL_FLAG_MISSING",
+                ERROR,
+                "companies",
+                "empresas con fundamentales y sin `is_financial`",
+                missing,
+                "Pon true (banca, seguros) o false en `companies.is_financial`; las cifras "
+                "de banca y seguros no son comparables con las del resto (ADR 0025).",
+                len(missing),
+            )
+        )
+    na = (
+        fund.filter(
+            (pl.col("version") == 0)
+            & (pl.col("value_status") == "not_applicable")
+            & pl.col("concept").is_in(FINANCIAL_NA_CONCEPTS)
+        )["company_id"]
+        .unique()
+        .to_list()
+    )
+    non_fin = flag.filter(~pl.col("is_financial").fill_null(True))["company_id"].to_list()
+    odd = sorted(set(na) & set(non_fin))
+    if odd:
+        out.append(
+            _f(
+                "FINANCIAL_FLAG_INCOHERENT",
+                WARNING,
+                "companies",
+                "empresas no financieras con cifras `not_applicable` (propias de banca o seguros)",
+                odd,
+                "Revisa `is_financial` o `value_status` de esas empresas.",
+                len(odd),
+            )
+        )
+    return out
+
+
 def check_coherence(
     tables: dict[str, pl.DataFrame], manifest: dict[str, Any], thresholds: dict[str, Any]
 ) -> tuple[list[Finding], dict[str, Any]]:
-    out: list[Finding] = _unknown_companies(tables)
+    out: list[Finding] = _unknown_companies(tables) + _financial_flag(tables)
     metrics: dict[str, Any] = {}
     px = tables["prices_daily"]
     mem = tables["index_membership"]

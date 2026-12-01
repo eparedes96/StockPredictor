@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from stockpredictor.validation import checks_l1, checks_l2, package
+from stockpredictor.quality.input_spec import load_thresholds
+from stockpredictor.validation import checks_l1, checks_l2, checks_l3, package
 from stockpredictor.validation.findings import ERROR, Report
 
 
@@ -21,4 +22,11 @@ def validate_package(package_dir: Path, profile: str | None = None) -> Report:
     bad = {f.table for f in report.of(ERROR, "L1")}
     ok_tables = {n: d for n, d in tables.items() if n not in bad}
     report.extend(checks_l2.check_integrity(ok_tables, manifest))
+    # L3 necesita las tablas mínimas y sin errores previos de esquema o integridad grave.
+    needed = {"index_membership", "prices_daily"}
+    blocking = {f.table for f in report.of(ERROR)}
+    if needed <= set(ok_tables) and not (needed & blocking):
+        findings, metrics = checks_l3.check_coherence(ok_tables, manifest, load_thresholds())
+        report.extend(findings)
+        report.metrics.update(metrics)
     return report

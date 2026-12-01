@@ -78,3 +78,4 @@ Se numeran al crearlos, con el siguiente número libre (0032 en adelante), y ant
 | 0061 | Modelos de precio en el Mercado Continuo líquido | Coordinador (delegado) | CO-2 |
 | 0062 | Datos de entrada externos y capa de validación | Coordinador (delegado) | VI-0 |
 | 0063 | Adaptador paquete → interim (VI-8) | Coordinador (delegado) | VI-8 |
+| 0064 | Fundamentales por paquete (P-FUND de punta a punta) | Coordinador (delegado) | F-0 |

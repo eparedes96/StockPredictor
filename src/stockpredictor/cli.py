@@ -286,6 +286,11 @@ def build_parser() -> argparse.ArgumentParser:
     ab.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     ab.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     ab.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs5")
+    ab.add_argument(
+        "--legacy-no-gate",
+        action="store_true",
+        help="acepta un dataset de fundamentales sin veredicto (datos anteriores al contrato)",
+    )
     hc = sub.add_parser(
         "report-horizon-curve",
         help="MH-4: ridge_price y baselines en h30, h90, h182 y h365 con corrección por familia "
@@ -986,6 +991,16 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
     if gate is None:
         return 2
     extra_meta: dict[str, object] = {"input_gate": gate.to_dict()}
+    fund_gate: dict[str, object] | None = None
+    if args.fundamentals_dir is not None:
+        from stockpredictor.validation import gate as gt
+
+        fman = json.loads((args.fundamentals_dir / "manifest.json").read_text(encoding="utf8"))
+        try:
+            fund_gate = gt.check_fundamentals_gate(gate, fman)
+        except gt.GateError as e:
+            log.error("COMPUERTA: %s", e)
+            return 2
     if args.universe == "continuo":
         from stockpredictor.transform.panel import sessions_table
         from stockpredictor.universe import continuo as co
@@ -1066,6 +1081,7 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
             out,
             table,
             {
+                "gate": fund_gate,
                 "fundamentals_interim_hash": fm["interim_hash"],
                 "fundamentals_code_version": fm.get("code_version"),
                 "fundamentals_reported_sha256": fm["outputs"]["fundamentals_reported.parquet"][
@@ -1138,6 +1154,7 @@ def _cmd_ablation_fundamentals(args: argparse.Namespace) -> int:
             runs[h] = fs5.run_horizon(
                 ds_dir, args.interim_dir, args.experiments_dir, h, universe=args.universe,
                 n_perm=args.permutations, n_boot=args.bootstrap,
+                legacy_no_gate=args.legacy_no_gate,
             )  # fmt: skip
             log.info("h%d: run en %s", h, runs[h])
     except (tr.TrialBudgetExceeded, tr.InputMismatch, fs5.AblationError) as e:

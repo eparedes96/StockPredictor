@@ -40,6 +40,7 @@ class Gate:
     contract_version: str | None = None
     thresholds_hash: str | None = None
     source_interim_hash: str | None = None
+    profile_achieved: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
@@ -112,4 +113,33 @@ def check_gate(
         contract_version=v["contract_version"],
         thresholds_hash=v["thresholds_hash"],
         source_interim_hash=src,
+        profile_achieved=v.get("profile_achieved"),
     )
+
+
+FUND_PROFILES = ("P-FUND", "P-VAL")
+
+
+def check_fundamentals_gate(gate: Gate, fundamentals_manifest: dict[str, Any]) -> dict[str, Any]:
+    """Los fundamentales solo entran si el veredicto alcanzó P-FUND (o más) y el interim de
+    fundamentales deriva del mismo paquete validado (``import-package``). Con ``--legacy-no-gate``
+    no se exige nada, pero queda anotado. Devuelve lo que se guarda en el manifiesto."""
+    if gate.mode == LEGACY:
+        return {"mode": LEGACY}
+    if gate.profile_achieved not in FUND_PROFILES:
+        raise GateError(
+            f"el veredicto alcanza el perfil {gate.profile_achieved!r}; los fundamentales exigen "
+            f"P-FUND: valida un paquete con fundamentals_reported (--profile P-FUND)"
+        )
+    src = fundamentals_manifest.get("source_package_hash")
+    if src != gate.package_hash:
+        raise GateError(
+            f"el interim de fundamentales no deriva del paquete validado (declara {src!r}, el "
+            f"veredicto es de {gate.package_hash!r}); créalo con `import-package`"
+        )
+    return {
+        "mode": "verdict",
+        "package_hash": gate.package_hash,
+        "profile_achieved": gate.profile_achieved,
+        "verdict_sha256": gate.verdict_sha256,
+    }

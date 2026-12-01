@@ -104,6 +104,13 @@ def export_legacy_package(
         },
     )  # fmt: skip
     mem = membership_to_contract(raw_m)
+    # as_of = última sesión con precio real en los datos (no una fecha fija ni «hoy»). Un evento
+    # posterior (p. ej. un dividendo con fecha ex ya anunciada pero sin barra de cierre todavía)
+    # no se puede explicar con precios y el contrato lo rechaza: se deja fuera y se declara.
+    as_of = prices["date"].max()
+    all_events = events_to_contract(events)
+    package_events = all_events.filter(pl.col("date") <= as_of)
+    events_after_as_of = all_events.height - package_events.height
     ids = sorted(set(mem["company_id"].to_list()) | set(prices["company_id"].unique().to_list()))
     comp = pl.DataFrame(
         {
@@ -124,7 +131,7 @@ def export_legacy_package(
     manifest: dict[str, Any] = {
         "contract_version": "1",
         "package_id": f"{index_id}-legacy-{inter['interim_hash']}",
-        "as_of": str(prices["date"].max()),
+        "as_of": str(as_of),
         "market_id": market.get("calendar", "XMAD"),
         "index_id": index_id,
         "currency": market["currency"],
@@ -140,6 +147,7 @@ def export_legacy_package(
             "available_at_origin": "estimated",
             "has_verified_close_raw": False,
             "price_snapshots": snap,
+            "events_after_as_of_dropped": events_after_as_of,
         },
     }
     tables = {
@@ -149,7 +157,7 @@ def export_legacy_package(
             "company_id", "date", "adj_close", "close_split_adjusted", "volume", "close_raw",
             "open", "high", "low", "price_quality", "source", "snapshot_id", "is_test_data",
         ),
-        "price_adjustment_events": events_to_contract(events),
+        "price_adjustment_events": package_events,
     }  # fmt: skip
     res = ingest.write_package(out_dir, manifest, tables, profile)
     return {**res, "source_interim_hash": inter["interim_hash"]}

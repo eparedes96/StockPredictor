@@ -112,9 +112,18 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 
 ## Datos de entrada externos y compuerta (ADR 0062)
 - **El validador no prueba que los datos sean verdaderos.** No puede comprobar que `available_at` sea la fecha real, que la composición del índice esté completa, que `close_raw` sea el cierre real ni que los precios ajustados no incorporen información posterior; solo detecta inconsistencias. Cada veredicto lo lista.
-- **Camino manual (ADR 0063):** `import-package` convierte un paquete en interim y `build-dataset`/`train-eval` lo usan sin extractores. Limitaciones: `companies`, fundamentales y acciones en circulación del paquete no pasan aún al interim (el modelo de F1 solo usa precios); el registro del modelo escribe divisa `EUR` y calendario `BME` fijos; las cantidades pre-registradas se calibraron con el IBEX; un índice nuevo no tiene `exit_events` ni revisión de saltos propios.
+- **Camino manual (ADR 0063):** `import-package` convierte un paquete en interim y `build-dataset`/`train-eval` lo usan sin extractores. Limitaciones: `companies` y acciones en circulación del paquete no pasan al interim (el modelo de F1 solo usa precios; los fundamentales sí, ver más abajo); el registro del modelo escribe divisa `EUR` y calendario `BME` fijos; las cantidades pre-registradas se calibraron con el IBEX; un índice nuevo no tiene `exit_events` ni revisión de saltos propios.
 - **`--legacy-no-gate`** es la salida explícita para datos sin veredicto (p. ej. el interim semanal de `refresh-prices`, que no deriva de un paquete validado). Queda anotada como `input_gate.mode = legacy_no_gate` en el dataset y el run; un resultado con esa marca no cuenta como validado por el contrato.
 - **Paquete del IBEX convertido del interim:** `has_verified_close_raw` queda en `false` (no hay 10 cierres reales verificados de forma independiente), `delisting_date` e `isin` vacíos, `available_at_origin = estimated` (sin fundamentales en P-TECH) y `is_reconstructed` verdadero donde la confianza de la composición no es alta. Veredicto: APTO con etiqueta (sesgo de supervivencia, nulos de `adj_close` y avisos de saltos sin evento).
+
+## Fundamentales por paquete (ADR 0064)
+- **Solo semestrales y anuales** (`half_year`, `year`); no hay trimestrales en el contrato.
+- **`period_start`:** si no se aporta, se deriva de `period_end` y `period_type` y queda marcada (`period_start_derived`). Un ejercicio irregular cargado a mano debe traerla; si no, la duración derivada será errónea.
+- **`is_financial`** es obligatoria de hecho desde P-FUND y la aporta quien carga; el validador solo detecta incoherencias con los conceptos `not_applicable`, no que la marca sea verdadera.
+- **El interim derivado del paquete no conserva `issuer_code`, `taxonomy` ni `source_filing_id` de la CNMV** (se rellenan con `package` o una clave sintética). Los valores, versiones y fechas son idénticos (equivalencia comprobada en IBEX h90: `docs/informes/fundamentales_paquete/equivalencia.md`).
+- **Inferencia:** el veredicto de `infer` sigue devolviendo P-TECH y no evalúa frescura ni cobertura de fundamentales. Hoy `predict-baselines` solo usa técnicas, así que no bloquea; hay que ampliarlo antes de que un modelo con fundamentales prediga.
+- **`ablation-fundamentals` con el paquete no se ha reejecutado** (gastaría hashes pre-registrados); la tabla del dataset sí es idéntica a la del camino legado.
+- **P-VAL sigue sin consumirse:** sin acciones en circulación con fecha, las valoraciones continúan apagadas.
 
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

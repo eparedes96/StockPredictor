@@ -1,0 +1,41 @@
+# Umbrales de aptitud de los paquetes de entrada (ADR 0062). Un nombre y un valor por cantidad.
+# origin: preregistered = copia de configs/preregistered.yaml (un test comprueba que coinciden);
+#         proposed_signed = propuesta firmada por el coordinador por delegacion el 2026-12-01,
+#         pendiente de revision de Enrique; no se calibro con ninguna metrica de modelo (ADR 0020).
+# Cambiar un valor firmado exige ADR nuevo.
+contract_version: "1"
+status: signed
+signed_on: "2026-12-01"
+signed_by_adr: "0062"
+
+thresholds:
+  # --- Historia y ventanas (perfil P-TECH) ---
+  min_train_years:               {value: 8,    origin: preregistered, key: min_train_years}
+  min_test_years:                {value: 1,    origin: preregistered, key: min_test_years}
+  final_test_years:              {value: 3,    origin: preregistered, key: final_test_years}
+  viable_min_windows:            {value: 10,   origin: preregistered, key: viable_min_windows}
+  exploratory_min_windows:       {value: 4,    origin: preregistered, key: exploratory_min_windows}
+  # --- Cobertura del universo ---
+  min_dates_with_membership:     {value: 0.90, origin: preregistered, key: index_coverage.min_dates_with_membership}
+  min_members_with_prices:       {value: 0.80, origin: preregistered, key: index_coverage.min_members_with_prices}
+  min_eligible_names_per_date:   {value: 10,   origin: preregistered, key: min_eligible_names_per_date}
+  window_min_coverage:           {value: 0.80, origin: preregistered, key: window_min_coverage}
+  recommended_median_names_per_date: {value: 30, origin: proposed_signed}
+  # --- Calidad de precios ---
+  max_null_adj_close_share_per_member: {value: 0.05, origin: proposed_signed}
+  max_consecutive_missing_sessions:    {value: 5,    origin: proposed_signed}   # aviso, no bloqueo
+  min_volume_non_null_share:           {value: 0.90, origin: proposed_signed}
+  min_exited_members_with_prices_share: {value: 0.80, origin: proposed_signed}  # no bloquea: refuerza la etiqueta de sesgo
+  min_exited_price_years:              {value: 1,    origin: proposed_signed}
+  # --- Fundamentales (perfil P-FUND) ---
+  min_years_fundamentals_real_available_at: {value: 4, origin: preregistered, key: plan_b_min_years_fundamentals}
+  min_real_available_at_share:         {value: 0.80, origin: proposed_signed}
+  min_member_date_fundamentals_coverage: {value: 0.70, origin: proposed_signed}
+  max_staleness_days:                  {value: 400,  origin: proposed_signed}   # ADR 0051 usa 400 en la fase de senal
+  accounting_identity_rel_tol:         {value: 0.005, origin: proposed_signed}
+  accounting_identity_min_pass_share:  {value: 0.98, origin: proposed_signed}
+  # --- Valoraciones (perfil P-VAL) ---
+  min_verified_real_closes:            {value: 10,   origin: proposed_signed}   # ADR 0013
+  # --- Inferencia ---
+  infer_max_age_days:                  {value: 7,    origin: proposed_signed}   # antiguedad maxima de data_as_of
+  infer_min_history_sessions:          {value: 252,  origin: proposed_signed}   # ademas de la ventana mas larga de features

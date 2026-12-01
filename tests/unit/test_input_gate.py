@@ -93,11 +93,11 @@ def test_cli_build_dataset_requires_gate_choice(tmp_path: Path) -> None:
     args = build_parser().parse_args(["build-dataset", "--interim-dir", "x", "--horizon", "90"])
     import logging
 
-    assert _resolve_gate(args, "train", "h", logging.getLogger("t")) is None
+    assert _resolve_gate(args, "train", Path("x"), logging.getLogger("t")) is None
     args = build_parser().parse_args(
         ["build-dataset", "--interim-dir", "x", "--horizon", "90", "--legacy-no-gate"]
     )
-    g = _resolve_gate(args, "train", "h", logging.getLogger("t"))
+    g = _resolve_gate(args, "train", Path("x"), logging.getLogger("t"))
     assert g is not None and g.mode == gt.LEGACY
 
 
@@ -183,3 +183,82 @@ def test_export_legacy_package_roundtrip_passes_gate(tmp_path: Path) -> None:
     assert g.source_interim_hash == "feedc0de" and g.package_hash == res["package_hash"]
     with pytest.raises(gt.GateError, match="no deriva"):
         gt.check_gate(out / "verdict.json", "train", interim_hash="otro")
+
+
+# ---- VI-8: paquete manual → interim → dataset → entrenamiento, sin extractores (ADR 0063)
+def _fict_package(tmp: Path, **kw: object) -> tuple[Path, Path]:
+    pkg = long_package(
+        tmp / "pkg",
+        n_companies=16,
+        years=14.0,
+        n_exits=3,
+        index_id="fictx",
+        is_test_data=False,
+        **kw,
+    )  # type: ignore[arg-type]
+    _rep, v = validate_and_judge(pkg, "train", run_probe=False)
+    assert v.status != "NO_APTO", v.blocking
+    (tmp / "verdict.json").write_text(v.to_json(), encoding="utf8")
+    return pkg, tmp / "verdict.json"
+
+
+def test_import_package_rejects_test_data_and_tampering(tmp_path: Path) -> None:
+    from stockpredictor.interim import from_package as fp
+
+    test_pkg = long_package(tmp_path / "t", is_test_data=True)
+    with pytest.raises(fp.PackageImportError, match="prueba"):
+        fp.import_package(test_pkg, tmp_path / "o")
+    pkg = long_package(tmp_path / "p", is_test_data=False)
+    pl.read_parquet(pkg / "prices_daily.parquet").head(5).write_parquet(
+        pkg / "prices_daily.parquet"
+    )
+    with pytest.raises(fp.PackageImportError, match="L0"):
+        fp.import_package(pkg, tmp_path / "o")
+
+
+def test_ratio_text() -> None:
+    from stockpredictor.interim.from_package import ratio_text
+
+    assert ratio_text(4.0) == "4:1" and ratio_text(0.04) == "1:25" and ratio_text(None) is None
+
+
+def test_manual_package_reaches_train_eval(tmp_path: Path) -> None:
+    from stockpredictor.interim import from_package as fp
+
+    pkg, verdict = _fict_package(tmp_path)
+    interim = fp.import_package(pkg, tmp_path / "interim")
+    im = json.loads((interim / "manifest.json").read_text())
+    assert im["universe"]["index_id"] == "fictx" and im["source_package_hash"]
+    ds_root, runs = tmp_path / "datasets", tmp_path / "runs"
+    base = ["--interim-dir", str(interim), "--horizon", "90"]
+    # sin veredicto no se construye; con el de otro paquete tampoco
+    assert main(["build-dataset", *base, "--out-dir", str(ds_root), "--runs-dir", str(runs)]) == 2
+    other = tmp_path / "otro"
+    other.mkdir()
+    other_pkg = long_package(other / "pkg", n_companies=16, years=14.0, seed=99, is_test_data=False)
+    _r, v2 = validate_and_judge(other_pkg, "train", run_probe=False)
+    (other / "verdict.json").write_text(v2.to_json(), encoding="utf8")
+    bad = ["--verdict", str(other / "verdict.json"), "--package", str(other_pkg)]
+    assert (
+        main(["build-dataset", *base, *bad, "--out-dir", str(ds_root), "--runs-dir", str(runs)])
+        == 2
+    )
+    ok = ["--verdict", str(verdict), "--package", str(pkg)]
+    assert (
+        main(["build-dataset", *base, *ok, "--out-dir", str(ds_root), "--runs-dir", str(runs)]) == 0
+    )
+    (ds,) = (ds_root / "fictx" / "h90").glob("*/manifest.json")
+    dm = json.loads(ds.read_text())
+    assert dm["universe"] == "fictx" and dm["input_gate"]["mode"] == "verdict"
+    assert dm["input_gate"]["package_hash"] == im["source_package_hash"]
+    rc = main(
+        [
+            "train-eval", "--horizon", "90", "--universe", "fictx",
+            "--dataset-dir", str(ds.parent), "--interim-dir", str(interim),
+            "--experiments-dir", str(tmp_path / "exp"), "--models-dir", str(tmp_path / "models"),
+            "--no-register", "--permutations", "20", "--bootstrap", "20",
+        ]
+    )  # fmt: skip
+    assert rc == 0
+    runs_json = list((tmp_path / "exp").rglob("run.json"))
+    assert runs_json and json.loads(runs_json[0].read_text())["meta"]["input_gate"]["status"]

@@ -231,7 +231,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="sin veredicto: datos anteriores al contrato de entrada; queda anotado en el run",
     )
-    bd.add_argument("--universe", default="ibex35")
+    bd.add_argument(
+        "--universe",
+        help="por defecto, el índice del interim importado de un paquete o, si no, ibex35",
+    )
     bd.add_argument(
         "--eligible",
         type=Path,
@@ -405,6 +408,19 @@ def build_parser() -> argparse.ArgumentParser:
     el.add_argument("--out", type=Path, required=True)
     el.add_argument("--index", default="ibex35")
     el.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
+
+    ip_ = sub.add_parser(
+        "import-package",
+        help="Convierte un paquete de entrada ingerido en interim de precios y membresía, "
+        "para build-dataset y train-eval sin extractores (ADR 0063).",
+    )
+    ip_.add_argument("--package", type=Path, required=True, help="salida de ingest-input")
+    ip_.add_argument(
+        "--out",
+        type=Path,
+        default=REPO_ROOT / "data" / "interim" / "prices",
+        help="raíz de interim",
+    )
 
     ii = sub.add_parser(
         "ingest-input",
@@ -890,9 +906,11 @@ def _cmd_report_fundamentals_features(args: argparse.Namespace) -> int:
 
 
 def _resolve_gate(
-    args: argparse.Namespace, use: str, interim_hash: str, log: logging.Logger
+    args: argparse.Namespace, use: str, interim_dir: Path, log: logging.Logger
 ) -> Gate | None:
     """Compuerta de entrada (ADR 0062): veredicto vigente o ``--legacy-no-gate`` explícito."""
+    import json
+
     from stockpredictor.validation import gate as gt
 
     if args.legacy_no_gate:
@@ -902,7 +920,10 @@ def _resolve_gate(
         log.error("falta --verdict (validate-input --out) o --legacy-no-gate explícito")
         return None
     try:
-        return gt.check_gate(args.verdict, use, interim_hash, args.package)
+        im = json.loads((interim_dir / "manifest.json").read_text(encoding="utf8"))
+        return gt.check_gate(
+            args.verdict, use, im["interim_hash"], args.package, im.get("source_package_hash")
+        )
     except gt.GateError as e:
         log.error("COMPUERTA: %s", e)
         return None
@@ -940,7 +961,15 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
         if sha256_file(args.interim_dir / name) != inter["outputs"][name]["sha256"]:
             log.error("%s no coincide con el manifiesto del interim", name)
             return 2
-    gate = _resolve_gate(args, "train", inter["interim_hash"], log)
+    im_universe = inter.get("universe")
+    if args.universe is None:
+        args.universe = im_universe["index_id"] if im_universe else "ibex35"
+    elif im_universe and args.universe != im_universe["index_id"]:
+        log.error(
+            "--universe %s no es el índice del paquete (%s)", args.universe, im_universe["index_id"]
+        )
+        return 2
+    gate = _resolve_gate(args, "train", args.interim_dir, log)
     if gate is None:
         return 2
     extra_meta: dict[str, object] = {"input_gate": gate.to_dict()}
@@ -958,6 +987,15 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
             "membership_source": ccfg["membership_source"],
             "survivorship_label": ccfg["survivorship_label"],
         }
+    elif im_universe:  # interim importado de un paquete: membresía y primera fecha del paquete
+        from stockpredictor.interim import from_package as fp
+
+        mpath = args.interim_dir / fp.MEMBERSHIP_FILE
+        if sha256_file(mpath) != inter["outputs"][fp.MEMBERSHIP_FILE]["sha256"]:
+            log.error("%s no coincide con el manifiesto del interim", fp.MEMBERSHIP_FILE)
+            return 2
+        intervals = pl.read_parquet(mpath)
+        pfrom = dt.date.fromisoformat(im_universe["prices_from"])
     else:
         intervals = membership.build_membership_intervals(
             membership.load_events(args.universe), membership.load_code_map()
@@ -1268,7 +1306,6 @@ def _cmd_refresh_prices(args: argparse.Namespace) -> int:
 
 
 def _cmd_predict_baselines(args: argparse.Namespace) -> int:
-    import json
     from zoneinfo import ZoneInfo
 
     from stockpredictor.inference import baselines as ib
@@ -1278,10 +1315,7 @@ def _cmd_predict_baselines(args: argparse.Namespace) -> int:
     log = logging.getLogger("stockpredictor.cli")
     as_of = args.as_of or dt.datetime.now(ZoneInfo("Europe/Madrid")).date()
     interim_dir = args.interim_dir or ib.latest_interim_dir(args.interim_root)
-    interim_hash = json.loads((interim_dir / "manifest.json").read_text(encoding="utf8"))[
-        "interim_hash"
-    ]
-    gate = _resolve_gate(args, "infer", interim_hash, log)
+    gate = _resolve_gate(args, "infer", interim_dir, log)
     if gate is None:
         return 3
     intervals = membership.build_membership_intervals(
@@ -1340,6 +1374,21 @@ def _cmd_ingest_input(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_import_package(args: argparse.Namespace) -> int:
+    from stockpredictor.interim import from_package as fp
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        out = fp.import_package(args.package, args.out)
+    except fp.PackageImportError as e:
+        log.error("%s", e)
+        return 2
+    print(f"interim en {out}")
+    return 0
+
+
 def _cmd_export_legacy_package(args: argparse.Namespace) -> int:
     from stockpredictor.intake import convert_legacy
 
@@ -1376,6 +1425,8 @@ def _cmd_validate_input(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "import-package":
+        return _cmd_import_package(args)
     if args.command == "export-legacy-package":
         return _cmd_export_legacy_package(args)
     if args.command == "extract-prices-yahoo":

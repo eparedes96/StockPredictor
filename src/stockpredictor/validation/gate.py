@@ -51,7 +51,11 @@ def legacy_gate() -> Gate:
 
 
 def check_gate(
-    verdict_path: Path, use: str, interim_hash: str | None = None, package_dir: Path | None = None
+    verdict_path: Path,
+    use: str,
+    interim_hash: str | None = None,
+    package_dir: Path | None = None,
+    interim_source_package_hash: str | None = None,
 ) -> Gate:
     """Verifica el veredicto. ``package_dir`` es el paquete validado (junto al verdict.json por
     defecto)."""
@@ -86,10 +90,16 @@ def check_gate(
         if not f.exists() or ingest.sha256_file(f) != meta.get("sha256"):
             raise GateError(f"el paquete cambió después del veredicto ({name} no coincide)")
     src = manifest.get("source_interim_hash")
-    if interim_hash is not None and src != interim_hash:
+    # dos sentidos: el paquete declara el interim del que salió (export-legacy-package) o el
+    # interim declara el paquete del que salió (import-package)
+    linked = (interim_hash is not None and src == interim_hash) or (
+        interim_source_package_hash is not None
+        and interim_source_package_hash == manifest.get("package_hash")
+    )
+    if interim_hash is not None and not linked:
         raise GateError(
-            f"el interim {interim_hash} no deriva del paquete validado (declara {src!r}); "
-            "regenera el paquete con `export-legacy-package` o el interim desde el paquete"
+            f"el interim {interim_hash} no deriva del paquete validado (el paquete declara "
+            f"{src!r}); créalo con `import-package` o el paquete con `export-legacy-package`"
         )
     return Gate(
         mode="verdict",

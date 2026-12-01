@@ -131,6 +131,9 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **`close_raw` reconstruido** (`close_split_adjusted` × splits posteriores) vale lo que valga el calendario de splits; un split omitido corrompe el tramo anterior. Lleva `close_raw_origin = reconstructed`.
 - **Dividend yield:** usa el cierre y los dividendos de Yahoo en la misma base de splits; no recoge scrip si el proveedor no lo registra como dividendo. Sin dividendos en la ventana vale 0 (no distingue «no pagó» de «el proveedor no lo tiene»).
 - **La verificación mide una muestra** (≥ 30 puntos, ≥ 90 % de aciertos), no certifica toda la serie.
+- **Probado solo con un paquete sintético** (`val_package`): el sistema pasa de extremo a extremo y las compuertas rechazan lo que deben, pero no hay evidencia sobre datos reales; las tolerancias (`proposed_signed`) no se han calibrado con ellos.
+- **`derive-shares`** exige que quien carga aporte la tabla de nominales con sus cambios por split; un nominal omitido da un recuento erróneo que solo detecta el control capital ÷ nominal si el capital es coherente. Una sola clase de acciones.
+- **`market_cap` del dataset es diagnóstico** (tamaño, cobertura): no es una columna de los modelos y no debe entrar cruda (magnitud monetaria).
 
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

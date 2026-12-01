@@ -1,6 +1,6 @@
 # 0065 · Valoraciones por paquete (P-VAL de punta a punta)
 
-**Estado:** aceptado por el coordinador (delegado) y alcance fijado por Enrique el 2026-12-01: construir ahora el sistema; la obtención de datos reales se hace más adelante. Pendiente de revisión de Enrique.
+**Estado:** aceptado por el coordinador (delegado) y alcance fijado por Enrique el 2026-12-01: construir ahora el sistema; la obtención de datos reales se hace más adelante. Pendiente de revisión de Enrique. **Implementado** en 5 PR (#59 a #63): contrato y configuración; alineación y features; controles, veredicto y `verify-closes`; `derive-shares`, interim, compuerta y tabla del dataset; test de aceptación con paquete sintético.
 
 **Contexto.** El ADR 0013 apaga las valoraciones hasta tener 10 cierres reales verificados y acciones vigentes con fecha. El ADR 0062 define el perfil P-VAL y el validador lo evalúa, pero ningún flujo lo consume: `import-package` ignora `shares_outstanding`, no hay features de valoración y `valuation_features` sigue `disabled`. Con los datos actuales del IBEX, `close_raw` (Bolsamanía) existe solo para 11 empresas ya salidas, sin segunda fuente (0 pares con Yahoo en el interim `143fa5ab…`), y no hay recuento de acciones. El XBRL del IPP de la CNMV no trae número de acciones (comprobado en las taxonomías 2016 y 2019 y en dos instancias reales), pero sí capital escriturado (`I0161`/`I1161`) y beneficio por acción (`I0290`/`I1290`). Plan y evidencia: `planes/datos_entrada/plan_valoraciones.md`.
 
@@ -21,3 +21,5 @@
 - Un paquete P-VAL entra por el flujo manual (`ingest-input` → `validate-input` → `import-package` → `build-dataset --valuation-dir`) sin extractores. Probado con un paquete sintético; con datos reales falta cargar y verificar.
 - Todo resultado con valoraciones lleva "con sesgo de supervivencia", "acciones semestrales" y, si procede, "close_raw reconstruido" (etiquetas del veredicto).
 - Cambiar una cantidad firmada exige ADR nuevo.
+- Flujo completo con un paquete P-VAL: `validate-input --profile P-VAL` → `import-package [--reconstruct-close-raw]` (escribe `data/interim/{prices,fundamentals,valuation}/<hash>`) → `build-dataset --verdict … --package … --fundamentals-dir … --valuation-dir …` → `valuation.parquet` junto al dataset (no cambia `dataset_hash`). `derive-shares` y `verify-closes` son herramientas previas a la carga.
+- Aceptación: `tests/integration/test_valuation_acceptance.py` (CLI de extremo a extremo y rechazos de la compuerta) y `tests/leakage/test_dataset_valuation_leakage.py`. Los modelos reales no leen la tabla: `models_enabled: false`.

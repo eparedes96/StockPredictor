@@ -29,6 +29,8 @@ NOT_CHECKABLE = (
     "Que la composición del índice esté completa (solo se ve lo que falta respecto a los precios).",
     "Que close_raw sea el cierre real sin ajustar (solo con puntos de verificación).",
     "Que los precios ajustados no incorporen información posterior a cada fecha.",
+    "Que el recuento de acciones sea el vigente: entre informes no se ven ampliaciones, scrip ni "
+    "recompras, y las acciones emitidas no netean autocartera (solo con puntos de verificación).",
 )
 CONFIG_DIR = sp.CONFIG_DIR
 PRICE_WARN_LABELS = {
@@ -179,6 +181,89 @@ def _fundamentals_fitness(
     }
 
 
+def _shares_coverage(
+    sh: pl.DataFrame, mem: pl.DataFrame, px: pl.DataFrame, th: dict[str, Any], as_of: dt.date
+) -> float:
+    """Fracción de miembro-fecha (mensual) con un recuento de acciones de antigüedad máxima."""
+    if sh.height == 0:
+        return 0.0
+    lo = _dmin(sh["available_at"])
+    grid = (
+        px.filter(pl.col("date") >= lo)
+        .select(pl.col("date").dt.truncate("1mo").alias("m"), "date")
+        .group_by("m")
+        .agg(pl.col("date").max().alias("date"))
+        .select("date")
+        .sort("date")
+    )
+    m = mem.with_columns(pl.col("valid_to").fill_null(as_of))
+    act = (
+        grid.join(m.select("company_id", "valid_from", "valid_to"), how="cross")
+        .filter((pl.col("date") >= pl.col("valid_from")) & (pl.col("date") <= pl.col("valid_to")))
+        .select("company_id", "date")
+        .sort("company_id", "date")
+    )
+    last = sh.select("company_id", pl.col("available_at").alias("av")).sort("company_id", "av")
+    j = act.join_asof(
+        last, left_on="date", right_on="av", by="company_id", strategy="backward",
+        check_sortedness=False,
+    )  # fmt: skip
+    ok = j.filter(
+        pl.col("av").is_not_null()
+        & ((pl.col("date") - pl.col("av")).dt.total_days() <= int(th["max_shares_staleness_days"]))
+    ).height
+    return ok / j.height if j.height else 0.0
+
+
+def _valuation_blockers(
+    tables: dict[str, pl.DataFrame],
+    manifest: dict[str, Any],
+    m: dict[str, Any],
+    th: dict[str, Any],
+    as_of: dt.date,
+    v: Verdict,
+) -> tuple[list[str], list[str]]:
+    """Bloqueos y etiquetas de P-VAL (ADR 0065). Se evalúa solo si P-FUND está alcanzado."""
+    blockers: list[str] = []
+    prov = manifest.get("provenance") or {}
+    if prov.get("has_verified_close_raw") is not True:
+        blockers.append("el manifiesto no declara `has_verified_close_raw = true`")
+    n_ok = int(m.get("n_verified_close_raw", 0))
+    n_cmp = int(m.get("n_verification_close_compared", 0))
+    if n_ok < int(th["min_verified_real_closes"]):
+        blockers.append(
+            f"cierres reales verificados {n_ok} < {int(th['min_verified_real_closes'])}"
+        )
+    if n_cmp < int(th["min_verification_sample"]):
+        blockers.append(
+            f"muestra de verificación de cierres {n_cmp} < {int(th['min_verification_sample'])}"
+        )
+    rate = n_ok / n_cmp if n_cmp else 0.0
+    v.metrics["verification_hit_rate"] = rate
+    if n_cmp and rate < float(th["min_verification_hit_rate"]):
+        blockers.append(_lt("tasa de aciertos de cierres", rate, th["min_verification_hit_rate"]))
+    cov = _shares_coverage(
+        tables["shares_outstanding"], tables["index_membership"], tables["prices_daily"], th, as_of
+    )
+    v.metrics["shares_member_date_coverage"] = cov
+    if cov < float(th["min_member_date_shares_coverage"]):
+        blockers.append(_lt("cobertura de acciones", cov, th["min_member_date_shares_coverage"]))
+    labels: list[str] = []
+    mix = prov.get("close_raw_origin_mix")
+    if mix in ("reconstructed", "both"):
+        labels.append(
+            f"close_raw {'reconstruido' if mix == 'reconstructed' else 'en parte reconstruido'}"
+        )
+    labels.append(f"acciones semestrales o puntuales, origen {prov.get('shares_origin')}")
+    if m.get("shares_available_at_estimated_share", 0.0) > 0:
+        labels.append(
+            f"fechas de acciones estimadas ({m['shares_available_at_estimated_share']:.0%})"
+        )
+    if m.get("close_raw_steps_unexplained", 0) > 0:
+        labels.append("close_raw con escalones sin split declarado")
+    return blockers, labels
+
+
 def _table_status(report: Report, tables: dict[str, pl.DataFrame]) -> dict[str, str]:
     out = {}
     for name in tables:
@@ -317,10 +402,12 @@ def _train_checks(
                 )
             if not m.get("has_pit_versions", False):
                 labels.append("sin versiones point-in-time")
-            if "shares_outstanding" in tables and m.get("n_verified_close_raw", 0) >= int(
-                th["min_verified_real_closes"]
-            ):
-                status["P-VAL"] = "OK"
+            if "shares_outstanding" in tables:
+                vb, vlabels = _valuation_blockers(tables, manifest, m, th, as_of, v)
+                status["P-VAL"] = NO_APTO if vb else "OK"
+                v.metrics["p_val_blockers"] = vb
+                if not vb:
+                    labels += vlabels
     return blocking, labels + exploratory_marker(exploratory), status
 
 

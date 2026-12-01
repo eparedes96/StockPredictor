@@ -42,7 +42,7 @@ thresholds:
   verification_close_error_rel:        {value: 0.05, origin: proposed_signed}   # error por punto > 5 %
   shares_jump_threshold:               {value: 0.10, origin: proposed_signed}   # |ln shares| entre dos filas sin split
   shares_split_rel_tol:                {value: 0.03, origin: proposed_signed}   # shares tras split frente al ratio
-  shares_integer_rel_tol:              {value: 0.005, origin: proposed_signed}  # capital / nominal debe ser entero
+  shares_capital_nominal_rel_tol:      {value: 0.005, origin: proposed_signed}  # shares frente a capital / nominal
   mcap_published_warn_rel:             {value: 0.03, origin: proposed_signed}   # close_raw x shares frente a market_cap publicado
   mcap_published_error_rel:            {value: 0.05, origin: proposed_signed}
   max_shares_staleness_days:           {value: 400,  origin: proposed_signed}

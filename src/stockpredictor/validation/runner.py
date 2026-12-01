@@ -6,7 +6,14 @@ import datetime as dt
 from pathlib import Path
 
 from stockpredictor.quality.input_spec import load_thresholds
-from stockpredictor.validation import checks_l1, checks_l2, checks_l3, checks_l4, package
+from stockpredictor.validation import (
+    checks_l1,
+    checks_l2,
+    checks_l3,
+    checks_l4,
+    checks_val,
+    package,
+)
 from stockpredictor.validation.findings import ERROR, Report
 from stockpredictor.validation.verdict import Verdict, build_verdict
 
@@ -35,6 +42,9 @@ def validate_package(
         report.extend(findings)
         report.metrics.update(metrics)
         findings, metrics = checks_l4.check_pit(ok_tables, manifest, th, run_probe)
+        report.extend(findings)
+        report.metrics.update(metrics)
+        findings, metrics = checks_val.check_valuation(ok_tables, manifest, th)
         report.extend(findings)
         report.metrics.update(metrics)
     return report

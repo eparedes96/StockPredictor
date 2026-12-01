@@ -28,3 +28,12 @@ shares:
   base: shares_as_of_date_split_base
 close_raw:
   reconstruction: close_split_adjusted_times_later_split_ratios   # solo si se pide; origen "reconstructed"
+verification:
+  # Muestra estratificada de cierres a contrastar con una fuente independiente (herramienta
+  # verify-closes). El tamano y la tasa minima estan en input_profiles.yaml.
+  epochs: [2006, 2010, 2015, 2021]   # anos de inicio de cada epoca; la ultima llega hasta as_of
+  min_companies: 10
+  min_financial: 3
+  min_split_after: 3                 # puntos anteriores a un split de la empresa
+  min_exited: 3                      # empresas que ya no estan en el indice
+  max_candidates_per_company_epoch: 5

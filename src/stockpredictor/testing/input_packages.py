@@ -116,6 +116,7 @@ def long_package(
     seed: int = 7,
     profile: str = "P-TECH",
     extra: dict[str, pl.DataFrame] | None = None,
+    index_id: str = "ibex35",
     **manifest_over: object,
 ) -> Path:
     """Paquete largo y limpio (caminata aleatoria con volumen): base de los tests de veredicto."""
@@ -161,7 +162,7 @@ def long_package(
     valid_to = [exit_day if c in exit_ids else None for c in ids]
     mem = pl.DataFrame(
         {
-            "company_id": ids, "index_id": "ibex35", "valid_from": start, "valid_to": valid_to,
+            "company_id": ids, "index_id": index_id, "valid_from": start, "valid_to": valid_to,
             "source": "manual", "announcement_date": None, "effective_date": None,
             "is_reconstructed": None, "confidence": None,
         },
@@ -189,7 +190,8 @@ def long_package(
     )
     last = days[-1]
     m: dict[str, Any] = {
-        **manifest(profile), "is_test_data": False, "as_of": str(last), **manifest_over,
+        **manifest(profile), "is_test_data": False, "as_of": str(last), "index_id": index_id,
+        **manifest_over,
     }  # fmt: skip
     m["provenance"] = {**m["provenance"], "membership_reconstructed": False}
     tables = {

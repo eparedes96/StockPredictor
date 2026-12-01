@@ -222,6 +222,7 @@ def derive_events(
     declared: pl.DataFrame,
     review: pl.DataFrame,
     params: InterimParams,
+    declared_source: str = "yahoo_event",
 ) -> pl.DataFrame:
     """Tabla ``price_adjustment_events``.
 
@@ -241,7 +242,7 @@ def derive_events(
         .then(pl.lit("split"))
         .otherwise(pl.lit("dividend"))
         .alias("event_kind"),
-        pl.lit("yahoo_event").alias("event_source"),
+        pl.lit(declared_source).alias("event_source"),
         pl.when(pl.col("event_type") == "split")
         .then(pl.lit("declared"))
         .otherwise(pl.lit("dividend"))

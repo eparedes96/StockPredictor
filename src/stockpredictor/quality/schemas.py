@@ -20,9 +20,10 @@ from pandera.errors import SchemaErrors
 SCHEMA_VERSION = "1"
 
 PRICE_QUALITY = ("raw_verified", "split_only", "adj_only", "close_only")
-PRICE_SOURCES = ("yahoo", "bolsamania")
+PRICE_SOURCES = ("yahoo", "bolsamania", "package")  # "package": paquete de entrada (ADR 0063)
+RAW_CLOSE_SOURCES = ("bolsamania", "package")  # fuentes que pueden traer ``close_raw``
 EVENT_KINDS = ("split", "dividend", "adj_ratio_step", "close_jump")
-EVENT_SOURCES = ("yahoo_event", "derived_ratio", "derived_close")
+EVENT_SOURCES = ("yahoo_event", "derived_ratio", "derived_close", "package_event")
 EVENT_CLASSIFICATIONS = ("declared", "dividend", "undeclared", "unclassified")
 
 # Tolerancia numérica: adj_close no puede superar al cierre (los dividendos solo lo bajan).
@@ -112,7 +113,7 @@ def _prices_error_schema(as_of: dt.date) -> pa.DataFrameSchema:
         # Un cierre real solo puede venir de una fuente que lo da.
         _row_check(
             pl.when(nn("close_raw").is_not_null())
-            .then(nn("source") == "bolsamania")
+            .then(nn("source").is_in(list(RAW_CLOSE_SOURCES)))
             .otherwise(True),
             "close_raw_only_from_raw_source",
         ),

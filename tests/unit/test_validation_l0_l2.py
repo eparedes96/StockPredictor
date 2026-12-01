@@ -226,11 +226,14 @@ def test_l2_price_warnings(tmp_path: Path) -> None:
 
 def test_cli_validate_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     pkg = build(tmp_path / "ok")
-    assert main(["validate-input", "--package", str(pkg)]) == 0
+    # sin errores de esquema, pero 3 sesiones no son evaluables: el veredicto es NO_APTO
+    assert main(["validate-input", "--package", str(pkg), "--no-probe"]) == 2
+    out = capsys.readouterr().out
+    assert "evaluable" in out and "SCHEMA_" not in out
     bad = build(
         tmp_path / "bad", {"prices_daily": prices().with_columns(pl.lit(-1.0).alias("adj_close"))}
     )
-    assert main(["validate-input", "--package", str(bad)]) == 2
+    assert main(["validate-input", "--package", str(bad), "--no-probe"]) == 2
     out = capsys.readouterr().out
     assert "SCHEMA_GREATER_THAN" in out and "prices_daily" in out
 

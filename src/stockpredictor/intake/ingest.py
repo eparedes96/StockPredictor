@@ -347,7 +347,7 @@ def derive_price_columns(df: pl.DataFrame, manifest: dict[str, Any], table: str)
         .then(pl.lit("close_only"))
         .otherwise(pl.lit("adj_only"))
     )
-    provider = str(manifest["tables"][table].get("provider", "manual"))
+    provider = str(manifest.get("tables", {}).get(table, {}).get("provider", "manual"))
     return df.with_columns(
         quality.alias("price_quality"),
         pl.lit(provider).alias("source"),

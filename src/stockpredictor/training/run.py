@@ -742,6 +742,7 @@ def run_train_eval(
             **meta, "date": now.isoformat(), "new_trial": is_new, "seeds": {"eval": seed},
             "n_perm": n_perm, "n_boot": n_boot,
             "interim_hash": inputs.manifest["interim_hash"],
+            "input_gate": inputs.manifest.get("input_gate"),
             "final_test_opened": False, "survivorship_bias": True,
             "trials_in_ledger": len({r["config_hash"] for r in read_trials(
                 experiments_dir / "trials_log.csv") if r["universe_id"] == universe

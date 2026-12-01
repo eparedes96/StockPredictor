@@ -8,9 +8,12 @@ import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from stockpredictor import __version__
+
+if TYPE_CHECKING:
+    from stockpredictor.validation.gate import Gate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,7 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     ext = sub.add_parser(
         "extract-prices-yahoo",
-        help="Descarga los precios diarios de Yahoo de las empresas del IBEX 35 a data/raw.",
+        help="[LEGADO] "
+        "Descarga los precios diarios de Yahoo de las empresas del IBEX 35 a data/raw.",
     )
     ext.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
     ext.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
@@ -37,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     rep = sub.add_parser(
         "report-prices-yahoo",
-        help="Tablas Parquet e informe de cobertura de una instantánea (sin red).",
+        help="[LEGADO] Tablas Parquet e informe de cobertura de una instantánea (sin red).",
     )
     rep.add_argument("--snapshot", required=True)
     rep.add_argument("--compare", help="otra instantánea para la regresión de retornos")
@@ -48,7 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     bol = sub.add_parser(
         "extract-prices-bolsamania",
-        help="Descarga el Close real de Bolsamanía (huecos de Yahoo y comparación) a data/raw.",
+        help="[LEGADO] "
+        "Descarga el Close real de Bolsamanía (huecos de Yahoo y comparación) a data/raw.",
     )
     bol.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
     bol.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
@@ -66,7 +71,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     cnmv = sub.add_parser(
         "extract-fundamentals-cnmv",
-        help="Descarga las cuentas semestrales del IPP de la CNMV (todos los emisores) a data/raw.",
+        help="[LEGADO] "
+        "Descarga las cuentas semestrales del IPP de la CNMV (todos los emisores) a data/raw.",
     )
     cnmv.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
     cnmv.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
@@ -77,7 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     crep = sub.add_parser(
         "report-fundamentals-cnmv",
-        help="Tabla de documentos, mapa de taxonomías e informe de cobertura del IPP (sin red).",
+        help="[LEGADO] "
+        "Tabla de documentos, mapa de taxonomías e informe de cobertura del IPP (sin red).",
     )
     crep.add_argument("--snapshot", required=True)
     crep.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
@@ -85,7 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     brep = sub.add_parser(
         "report-prices-bolsamania",
-        help="Tabla Parquet, cobertura y diagnóstico del cociente real/Yahoo (sin red).",
+        help="[LEGADO] Tabla Parquet, cobertura y diagnóstico del cociente real/Yahoo (sin red).",
     )
     brep.add_argument("--snapshot", required=True)
     brep.add_argument("--yahoo-snapshot", required=True, help="instantánea de Yahoo a comparar")
@@ -121,7 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
     mh3.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "mh3")
     exc = sub.add_parser(
         "extract-prices-continuo",
-        help="Descarga de Yahoo los precios de los nombres del Mercado Continuo que no están en "
+        help="[LEGADO] "
+        "Descarga de Yahoo los precios de los nombres del Mercado Continuo que no están en "
         "el historial del IBEX (data/reference/continuo_tickers.csv) y construye las tablas.",
     )
     exc.add_argument("--snapshot", required=True)
@@ -135,14 +143,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     bcu = sub.add_parser(
         "build-continuo-universe",
-        help="Universo elegible del Continuo por liquidez point-in-time (CO-1, ADR 0053).",
+        help="[LEGADO] Universo elegible del Continuo por liquidez point-in-time (CO-1, ADR 0053).",
     )
     bcu.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
     bcu.add_argument("--out-dir", type=Path, default=REPO_ROOT / "data" / "universe" / "continuo")
     bcu.add_argument("--report-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "co1")
     rc = sub.add_parser(
         "report-continuo",
-        help="Informe de ganancia de potencia al ampliar el IBEX al Mercado Continuo (ADR 0036).",
+        help="[LEGADO] "
+        "Informe de ganancia de potencia al ampliar el IBEX al Mercado Continuo (ADR 0036).",
     )
     rc.add_argument("--ibex-snapshot", required=True)
     rc.add_argument("--continuo-snapshot", required=True)
@@ -152,7 +161,8 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--seed", type=int, default=20261126)
     bip = sub.add_parser(
         "build-interim-prices",
-        help="Une Yahoo y Bolsamanía en data/interim/prices/<hash>/ con contrato validado (CV-1).",
+        help="[LEGADO] "
+        "Une Yahoo y Bolsamanía en data/interim/prices/<hash>/ con contrato validado (CV-1).",
     )
     bip.add_argument(
         "--yahoo-snapshot", action="append", required=True, help="repetible; la última manda"
@@ -163,7 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     bip.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
     bif = sub.add_parser(
         "build-interim-fundamentals",
-        help="Lee el raw del IPP de la CNMV a data/interim/fundamentals/<hash>/ (FS-2).",
+        help="[LEGADO] Lee el raw del IPP de la CNMV a data/interim/fundamentals/<hash>/ (FS-2).",
     )
     bif.add_argument("--snapshot", required=True, help="instantánea de raw/fundamentals/cnmv")
     bif.add_argument("--raw-dir", type=Path, default=REPO_ROOT / "data" / "raw")
@@ -209,6 +219,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="data/interim/fundamentals/<hash>: añade al dataset la tabla ampliada de "
         "fundamentales (rango por fecha, estados; FS-6, ADR 0058). No cambia dataset_hash.",
     )
+    bd.add_argument(
+        "--verdict",
+        type=Path,
+        help="verdict.json de `validate-input --out` (uso train); junto a él debe estar el paquete "
+        "validado, o indícalo con --package (ADR 0062)",
+    )
+    bd.add_argument("--package", type=Path, help="directorio del paquete validado")
+    bd.add_argument(
+        "--legacy-no-gate",
+        action="store_true",
+        help="sin veredicto: datos anteriores al contrato de entrada; queda anotado en el run",
+    )
     bd.add_argument("--universe", default="ibex35")
     bd.add_argument(
         "--eligible",
@@ -227,6 +249,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     te.add_argument("--dataset-dir", type=Path, help="data/datasets/<universo>/h<N>/<hash>")
     te.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    te.add_argument(
+        "--legacy-no-gate",
+        action="store_true",
+        help="acepta un dataset sin veredicto de entrada (anterior a la compuerta de ADR 0062)",
+    )
     te.add_argument(
         "--ablation", choices=["robust_z", "no_close_only"], help="ablación pre-registrada"
     )
@@ -318,7 +345,8 @@ def build_parser() -> argparse.ArgumentParser:
     rv.add_argument("--bootstrap", type=int, default=2000)
     rp = sub.add_parser(
         "refresh-prices",
-        help="Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
+        help="[LEGADO] "
+        "Instantánea nueva de Yahoo (tickers del IBEX) + interim de precios para el archivo "
         "de predicciones (CV-4). 429 = parada, salida 2 y sin interim.",
     )
     rp.add_argument("--snapshot", help="id de la instantánea (por defecto, la fecha UTC de hoy)")
@@ -344,6 +372,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--as-of", type=dt.date.fromisoformat, help="AAAA-MM-DD (por defecto, hoy en Madrid)"
     )
     pb.add_argument("--interim-dir", type=Path, help="data/interim/prices/<hash> (def.: el último)")
+    pb.add_argument(
+        "--verdict",
+        type=Path,
+        help="verdict.json de `validate-input --out` (uso infer); junto a él debe estar el paquete "
+        "validado, o indícalo con --package (ADR 0062)",
+    )
+    pb.add_argument("--package", type=Path, help="directorio del paquete validado")
+    pb.add_argument(
+        "--legacy-no-gate",
+        action="store_true",
+        help="sin veredicto: datos anteriores al contrato de entrada; queda anotado en el run",
+    )
     pb.add_argument("--archive-dir", type=Path, default=REPO_ROOT / "data" / "predictions")
     pb.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
     pb.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
@@ -355,6 +395,16 @@ def build_parser() -> argparse.ArgumentParser:
     it.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
     it.add_argument("--out", type=Path, required=True)
     it.add_argument("--with-optional", action="store_true", help="incluye las tablas opcionales")
+
+    el = sub.add_parser(
+        "export-legacy-package",
+        help="Convierte un interim de precios y la composición de data/reference en un paquete "
+        "del contrato (para validarlo y pasar la compuerta; ADR 0062, VI-6).",
+    )
+    el.add_argument("--interim-dir", type=Path, required=True, help="data/interim/prices/<hash>")
+    el.add_argument("--out", type=Path, required=True)
+    el.add_argument("--index", default="ibex35")
+    el.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
 
     ii = sub.add_parser(
         "ingest-input",
@@ -839,6 +889,25 @@ def _cmd_report_fundamentals_features(args: argparse.Namespace) -> int:
     return 0
 
 
+def _resolve_gate(
+    args: argparse.Namespace, use: str, interim_hash: str, log: logging.Logger
+) -> Gate | None:
+    """Compuerta de entrada (ADR 0062): veredicto vigente o ``--legacy-no-gate`` explícito."""
+    from stockpredictor.validation import gate as gt
+
+    if args.legacy_no_gate:
+        log.warning("SIN COMPUERTA: datos sin veredicto de entrada (--legacy-no-gate)")
+        return gt.legacy_gate()
+    if args.verdict is None:
+        log.error("falta --verdict (validate-input --out) o --legacy-no-gate explícito")
+        return None
+    try:
+        return gt.check_gate(args.verdict, use, interim_hash, args.package)
+    except gt.GateError as e:
+        log.error("COMPUERTA: %s", e)
+        return None
+
+
 def _cmd_build_dataset(args: argparse.Namespace) -> int:
     import hashlib
     import json
@@ -871,7 +940,10 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
         if sha256_file(args.interim_dir / name) != inter["outputs"][name]["sha256"]:
             log.error("%s no coincide con el manifiesto del interim", name)
             return 2
-    extra_meta: dict[str, object] = {}
+    gate = _resolve_gate(args, "train", inter["interim_hash"], log)
+    if gate is None:
+        return 2
+    extra_meta: dict[str, object] = {"input_gate": gate.to_dict()}
     if args.universe == "continuo":
         from stockpredictor.transform.panel import sessions_table
         from stockpredictor.universe import continuo as co
@@ -881,7 +953,7 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
         eligible = pl.read_parquet(args.eligible)
         cal_c = sessions_table(target.price_table(prices.filter(pl.col("date") >= pfrom)))
         intervals = co.eligibility_intervals(eligible, cal_c["date"].to_list())
-        extra_meta = {
+        extra_meta |= {
             "eligible_sha256": sha256_file(args.eligible),
             "membership_source": ccfg["membership_source"],
             "survivorship_label": ccfg["survivorship_label"],
@@ -962,6 +1034,8 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
 
 
 def _cmd_train_eval(args: argparse.Namespace) -> int:
+    import json
+
     from stockpredictor.training import run as tr
 
     _setup_logging(None)
@@ -975,6 +1049,13 @@ def _cmd_train_eval(args: argparse.Namespace) -> int:
             log.error("indica --dataset-dir: hay %d datasets para h%d", len(cands), args.horizon)
             return 2
         ds_dir = cands[0].parent
+    ds_manifest = json.loads((ds_dir / "manifest.json").read_text(encoding="utf8"))
+    if ds_manifest.get("input_gate") is None and not args.legacy_no_gate:
+        log.error(
+            "el dataset no tiene veredicto de entrada (input_gate): reconstrúyelo con "
+            "`build-dataset --verdict` o usa --legacy-no-gate de forma explícita"
+        )
+        return 2
     try:
         out = tr.run_train_eval(
             ds_dir, args.interim_dir, args.experiments_dir, args.models_dir, args.horizon,
@@ -1187,6 +1268,7 @@ def _cmd_refresh_prices(args: argparse.Namespace) -> int:
 
 
 def _cmd_predict_baselines(args: argparse.Namespace) -> int:
+    import json
     from zoneinfo import ZoneInfo
 
     from stockpredictor.inference import baselines as ib
@@ -1196,6 +1278,12 @@ def _cmd_predict_baselines(args: argparse.Namespace) -> int:
     log = logging.getLogger("stockpredictor.cli")
     as_of = args.as_of or dt.datetime.now(ZoneInfo("Europe/Madrid")).date()
     interim_dir = args.interim_dir or ib.latest_interim_dir(args.interim_root)
+    interim_hash = json.loads((interim_dir / "manifest.json").read_text(encoding="utf8"))[
+        "interim_hash"
+    ]
+    gate = _resolve_gate(args, "infer", interim_hash, log)
+    if gate is None:
+        return 3
     intervals = membership.build_membership_intervals(
         membership.load_events(), membership.load_code_map()
     )
@@ -1252,6 +1340,23 @@ def _cmd_ingest_input(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_legacy_package(args: argparse.Namespace) -> int:
+    from stockpredictor.intake import convert_legacy
+
+    _setup_logging(None)
+    res = convert_legacy.export_legacy_package(
+        args.interim_dir,
+        REPO_ROOT / "data" / "reference",
+        REPO_ROOT / "configs" / "markets" / f"{args.index}.yaml",
+        args.out,
+        args.index,
+        args.profile,
+    )
+    print(f"paquete en {args.out}; package_hash {res['package_hash']}")
+    print(f"deriva del interim {res['source_interim_hash']}")
+    return 0
+
+
 def _cmd_validate_input(args: argparse.Namespace) -> int:
     from stockpredictor.validation import verdict as vd
     from stockpredictor.validation.runner import validate_and_judge
@@ -1271,6 +1376,8 @@ def _cmd_validate_input(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "export-legacy-package":
+        return _cmd_export_legacy_package(args)
     if args.command == "extract-prices-yahoo":
         return _cmd_extract(args)
     if args.command == "report-prices-yahoo":

@@ -348,6 +348,23 @@ def build_parser() -> argparse.ArgumentParser:
     pb.add_argument("--models-dir", type=Path, default=REPO_ROOT / "models")
     pb.add_argument("--runs-dir", type=Path, default=REPO_ROOT / "runs")
     pb.add_argument("--interim-root", type=Path, default=REPO_ROOT / "data" / "interim" / "prices")
+    it = sub.add_parser(
+        "init-input-template",
+        help="Crea la plantilla de un paquete de entrada (CSV vacíos, manifiesto y guía).",
+    )
+    it.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
+    it.add_argument("--out", type=Path, required=True)
+    it.add_argument("--with-optional", action="store_true", help="incluye las tablas opcionales")
+
+    ii = sub.add_parser(
+        "ingest-input",
+        help="Convierte un paquete de entrada (CSV o Parquet) en Parquet tipado, con manifiesto.",
+    )
+    ii.add_argument("--input", type=Path, required=True)
+    ii.add_argument("--out", type=Path, required=True)
+    ii.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
+    ii.add_argument("--delimiter", default=",", help="separador de los CSV (por defecto coma)")
+
     return parser
 
 
@@ -1194,6 +1211,34 @@ def _cmd_predict_baselines(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_init_input_template(args: argparse.Namespace) -> int:
+    from stockpredictor.intake import templates
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    try:
+        files = templates.write_template(args.out, args.profile, args.with_optional)
+    except FileExistsError as e:
+        log.error("%s", e)
+        return 2
+    log.info("plantilla en %s (%d ficheros); empieza por LEEME.md", args.out, len(files))
+    return 0
+
+
+def _cmd_ingest_input(args: argparse.Namespace) -> int:
+    from stockpredictor.intake import ingest
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    result = ingest.ingest_package(args.input, args.out, args.profile, args.delimiter)
+    print((args.out / ingest.REPORT_FILE).read_text(encoding="utf8"))
+    if not result["ok"]:
+        log.error("paquete rechazado; informe en %s", args.out / ingest.REPORT_FILE)
+        return 2
+    log.info("paquete ingerido en %s (hash %s)", args.out, result["package_hash"][:16])
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "extract-prices-yahoo":
@@ -1248,6 +1293,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_refresh_prices(args)
     if args.command == "predict-baselines":
         return _cmd_predict_baselines(args)
+    if args.command == "init-input-template":
+        return _cmd_init_input_template(args)
+    if args.command == "ingest-input":
+        return _cmd_ingest_input(args)
     return 0
 
 

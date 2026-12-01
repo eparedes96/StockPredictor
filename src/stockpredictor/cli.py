@@ -462,6 +462,25 @@ def build_parser() -> argparse.ArgumentParser:
     vi.add_argument("--no-probe", action="store_true", help="omite la sonda de fuga (más rápido)")
     vi.add_argument("--out", type=Path, help="carpeta donde escribir verdict.json y el informe")
 
+    vc = sub.add_parser(
+        "verify-closes",
+        help="Genera la muestra estratificada de cierres reales a contrastar con una fuente "
+        "independiente y calcula la tasa de aciertos de los puntos ya contrastados (ADR 0065).",
+    )
+    vc.add_argument("--package", type=Path, required=True, help="salida de ingest-input")
+    vc.add_argument("--out", type=Path, required=True, help="carpeta de salida")
+    vc.add_argument(
+        "--points",
+        type=Path,
+        default=None,
+        help="CSV o Parquet con los puntos ya contrastados (kind, company_id, date, value, "
+        "source, source_ref, source_independent_of); sin él se genera la muestra",
+    )
+    vc.add_argument(
+        "--n", type=int, default=None, help="tamaño de la muestra (por defecto, el mínimo)"
+    )
+    vc.add_argument("--seed", type=int, default=0)
+
     return parser
 
 
@@ -1462,8 +1481,64 @@ def _cmd_validate_input(args: argparse.Namespace) -> int:
     return verdict.exit_code
 
 
+def _cmd_verify_closes(args: argparse.Namespace) -> int:
+    import json
+
+    import polars as pl
+
+    from stockpredictor.quality.input_spec import load_thresholds
+    from stockpredictor.transform import valuation as tv
+    from stockpredictor.validation import package as pk
+    from stockpredictor.validation import verify_closes as vc
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    manifest, tables, _as_of, _prof, l0 = pk.load_package(args.package)
+    errors = [f.render() for f in l0 if f.severity == "error"]
+    if manifest is None or errors or "prices_daily" not in tables:
+        log.error("paquete inválido (L0): %s", "; ".join(errors or ["sin manifiesto"]))
+        return 2
+    th = load_thresholds()
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.points is None:
+        cfg = tv.load_config()["verification"]
+        n = args.n or int(th["min_verification_sample"])
+        sample, cov = vc.build_sample(tables, n, args.seed, cfg)
+        sample.write_csv(args.out / "verification_sample.csv")
+        (args.out / "sample_coverage.json").write_text(
+            json.dumps(cov, indent=2, default=str), encoding="utf8"
+        )
+        print(f"muestra de {sample.height} puntos en {args.out / 'verification_sample.csv'}")
+        for u in cov["unmet"]:
+            print(f"AVISO: {u}")
+        print("Rellena `value`, `source`, `source_ref` y `source_independent_of` con una fuente")
+        print("independiente y vuelve a ejecutar con --points.")
+        return 0 if not cov["unmet"] else 1
+    if args.points.suffix == ".parquet":
+        points = pl.read_parquet(args.points)
+    else:
+        points = pl.read_csv(
+            args.points,
+            schema_overrides={
+                "date": pl.Date, "value": pl.Float64, "source": pl.String,
+                "source_ref": pl.String, "source_independent_of": pl.String,
+            },
+        )  # fmt: skip
+    provider = ((manifest.get("tables") or {}).get("prices_daily") or {}).get("provider")
+    rep = vc.hit_report(points, tables, th, str(provider) if provider else None)
+    (args.out / "verification_report.json").write_text(
+        json.dumps(rep, indent=2, default=str), encoding="utf8"
+    )
+    text = vc.render_report(rep)
+    (args.out / "verification_report.md").write_text(text, encoding="utf8")
+    print(text)
+    return 0 if rep["meets_all"] else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "verify-closes":
+        return _cmd_verify_closes(args)
     if args.command == "import-package":
         return _cmd_import_package(args)
     if args.command == "export-legacy-package":

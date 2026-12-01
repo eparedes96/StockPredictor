@@ -257,19 +257,52 @@ def check_price_jumps(
 
 
 def check_verification(
-    vp: pl.DataFrame, px: pl.DataFrame, fund: pl.DataFrame | None, th: dict[str, Any]
+    vp: pl.DataFrame,
+    px: pl.DataFrame,
+    fund: pl.DataFrame | None,
+    th: dict[str, Any],
+    price_provider: str | None = None,
 ) -> tuple[list[Finding], dict[str, Any]]:
+    """Puntos ``close_raw`` y ``available_at`` (los de acciones y capitalización, en checks_val).
+
+    Un punto de ``close_raw`` es **acierto** si su diferencia relativa es ≤
+    ``verification_close_rel_tol``; entre esa tolerancia y ``verification_close_error_rel`` es
+    fallo (aviso); por encima es error.
+    Un punto cuya fuente es el propio proveedor de precios del paquete no es independiente y no
+    cuenta en la muestra."""
     out: list[Finding] = []
     tol = float(th["verification_close_rel_tol"])
-    cl = vp.filter(pl.col("kind") == "close_raw").join(
+    err = float(th["verification_close_error_rel"])
+    cl = vp.filter(pl.col("kind") == "close_raw")
+    if price_provider:
+        own = price_provider.strip().lower()
+        same = cl.filter(
+            (pl.col("source").str.to_lowercase() == own)
+            | (pl.col("source_independent_of").fill_null("").str.to_lowercase() == own)
+        )
+        if same.height:
+            out.append(
+                _f(
+                    "VERIFY_NOT_INDEPENDENT",
+                    WARNING,
+                    "verification_points",
+                    "puntos cuya fuente es el proveedor de precios del paquete: no cuentan",
+                    [f"{r['company_id']} {r['date']}" for r in same.iter_rows(named=True)],
+                    "Contrasta con una fuente distinta de la que dio el cierre.",
+                    same.height,
+                )
+            )
+            cl = cl.join(same.select("company_id", "date"), on=["company_id", "date"], how="anti")
+    cl = cl.join(
         px.select("company_id", "date", "close_raw"), on=["company_id", "date"], how="left"
     )
     miss = cl.filter(pl.col("close_raw").is_null())
-    bad = cl.filter(
-        pl.col("close_raw").is_not_null()
-        & (((pl.col("close_raw") - pl.col("value")).abs() / pl.col("value")) > tol)
+    cmp = cl.filter(pl.col("close_raw").is_not_null()).with_columns(
+        ((pl.col("close_raw") - pl.col("value")).abs() / pl.col("value")).alias("rel")
     )
-    good = cl.height - miss.height - bad.height
+    bad = cmp.filter(pl.col("rel") > err)
+    soft = cmp.filter((pl.col("rel") > tol) & (pl.col("rel") <= err))
+    good = cmp.filter(pl.col("rel") <= tol).height
     if miss.height:
         out.append(
             _f(
@@ -281,13 +314,28 @@ def check_verification(
                 count=miss.height,
             )
         )
+    if soft.height:
+        out.append(
+            _f(
+                "VERIFY_CLOSE_MISS",
+                WARNING,
+                "verification_points",
+                f"close_raw se aparta más de {tol:.1%} del cierre contrastado",
+                [
+                    f"{r['company_id']} {r['date']}: {r['close_raw']} vs {r['value']}"
+                    for r in soft.iter_rows(named=True)
+                ],
+                "Cuenta como fallo en la tasa de aciertos.",
+                soft.height,
+            )
+        )
     if bad.height:
         out.append(
             _f(
                 "VERIFY_CLOSE_MISMATCH",
                 ERROR,
                 "verification_points",
-                "close_raw distinto del cierre contrastado con la fuente independiente",
+                f"close_raw distinto en más de {err:.0%} del cierre contrastado",
                 [
                     f"{r['company_id']} {r['date']}: {r['close_raw']} vs {r['value']}"
                     for r in bad.head(5).iter_rows(named=True)
@@ -324,7 +372,12 @@ def check_verification(
                     wrong.height,
                 )
             )
-    return out, {"n_verified_close_raw": good, "n_verified_available_at": n_av_ok}
+    return out, {
+        "n_verified_close_raw": good,
+        "n_verification_close_compared": cmp.height,
+        "n_verification_close_errors": bad.height,
+        "n_verified_available_at": n_av_ok,
+    }
 
 
 def leakage_probe(
@@ -413,11 +466,19 @@ def check_pit(
         out += f
         metrics.update(m)
     if "verification_points" in tables:
-        f, m = check_verification(tables["verification_points"], px, fund, th)
+        provider = ((manifest.get("tables") or {}).get("prices_daily") or {}).get("provider")
+        f, m = check_verification(
+            tables["verification_points"], px, fund, th, str(provider) if provider else None
+        )
         out += f
         metrics.update(m)
     else:
-        metrics.update(n_verified_close_raw=0, n_verified_available_at=0)
+        metrics.update(
+            n_verified_close_raw=0,
+            n_verification_close_compared=0,
+            n_verification_close_errors=0,
+            n_verified_available_at=0,
+        )
     if manifest.get("is_test_data") is False:
         for name, df in tables.items():
             if "is_test_data" in df.columns and bool(df["is_test_data"].any()):

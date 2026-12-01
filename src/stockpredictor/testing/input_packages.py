@@ -149,6 +149,7 @@ def long_package(
     profile: str = "P-TECH",
     extra: dict[str, pl.DataFrame] | None = None,
     index_id: str = "ibex35",
+    provenance_extra: dict[str, Any] | None = None,
     **manifest_over: object,
 ) -> Path:
     """Paquete largo y limpio (caminata aleatoria con volumen): base de los tests de veredicto."""
@@ -226,7 +227,9 @@ def long_package(
         **manifest(profile), "is_test_data": False, "as_of": str(last), "index_id": index_id,
         **manifest_over,
     }  # fmt: skip
-    m["provenance"] = {**m["provenance"], "membership_reconstructed": False}
+    m["provenance"] = {
+        **m["provenance"], "membership_reconstructed": False, **(provenance_extra or {})
+    }  # fmt: skip
     tables = {
         "index_membership": mem,
         "companies": comp,
@@ -270,3 +273,152 @@ def long_fundamentals(
                 )  # fmt: skip
             )
     return pl.concat(rows)
+
+
+def val_tables(
+    base: Path,
+    n_points: int = 40,
+    split_company: str = "es_08",
+    financial_ids: tuple[str, ...] = ("es_05",),
+    seed: int = 3,
+) -> dict[str, pl.DataFrame]:
+    """Tablas P-VAL coherentes para un paquete largo ya escrito en ``base`` (ADR 0065).
+
+    Acciones constantes por empresa salvo ``split_company``, que hace un split 2:1 a mitad de vida
+    (acciones, cierre real y evento coherentes); capital = acciones × nominal 0,5; cifras
+    semestrales y anuales con ``revenue``, ``net_income`` y ``equity``; dividendos anuales; puntos
+    de verificación sobre el propio ``close_raw`` (fuente "independiente")."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    px = pl.read_parquet(base / "prices_daily.parquet")
+    comp = pl.read_parquet(base / "companies.parquet")
+    ids = comp["company_id"].to_list()
+    d0, d1 = px["date"].min(), px["date"].max()
+    assert isinstance(d0, dt.date) and isinstance(d1, dt.date)
+    ex = d0 + (d1 - d0) // 2
+    ex = next(d for d in px["date"].unique().sort().to_list() if d >= ex)
+    factor = (
+        pl.when((pl.col("company_id") == split_company) & (pl.col("date") < ex))
+        .then(2.0)
+        .otherwise(1.0)
+    )
+    px = px.with_columns(
+        (pl.col("close_split_adjusted") * factor).alias("close_raw"),
+        pl.lit("observed").alias("close_raw_origin"),
+        pl.lit("raw_verified").alias("price_quality"),
+    )
+    ev_rows: list[dict[str, Any]] = [
+        {
+            "company_id": split_company,
+            "date": ex,
+            "event_kind": "split",
+            "ratio": 2.0,
+            "amount": None,
+        }
+    ]
+    for cid in ids:
+        last = px.filter(pl.col("company_id") == cid)["date"].max()
+        assert isinstance(last, dt.date)
+        for y in range(d0.year, d1.year + 1):
+            day = dt.date(y, 6, 15)
+            if d0 < day < last:
+                ev_rows.append(
+                    {
+                        "company_id": cid,
+                        "date": day,
+                        "event_kind": "dividend",
+                        "ratio": None,
+                        "amount": 0.2,
+                    }
+                )
+    events = pl.DataFrame(ev_rows, schema_overrides={"ratio": pl.Float64, "amount": pl.Float64})
+    # --- fundamentales y acciones, por informe
+    fund_rows, sh_rows = [], []
+    for ci, cid in enumerate(ids):
+        last = px.filter(pl.col("company_id") == cid)["date"].max()
+        assert isinstance(last, dt.date)
+        base_shares = 1_000_000.0 * (ci + 1)
+        for y in range(d0.year, d1.year):
+            for ptype, pend in (("half_year", dt.date(y, 6, 30)), ("year", dt.date(y, 12, 31))):
+                av = pend + dt.timedelta(days=int(rng.integers(20, 61)))
+                if av >= last or av >= d1:
+                    continue
+                for concept, val in (("revenue", 500.0), ("net_income", 50.0), ("equity", 250.0)):
+                    fund_rows.append(
+                        {
+                            "company_id": cid, "scope": "consolidated", "period_end": pend,
+                            "period_type": ptype, "concept": concept, "version": 0,
+                            "value": val + (ci + y) % 11, "value_status": "ok",
+                            "currency": "EUR", "available_at": av,
+                            "available_at_estimated": False, "first_release_value": None,
+                            "is_restated": False, "is_test_data": False,
+                        }
+                    )  # fmt: skip
+                n = base_shares * (2.0 if (cid == split_company and pend >= ex) else 1.0)
+                sh_rows.append(
+                    {
+                        "company_id": cid, "available_at": av, "shares": n, "as_of_date": pend,
+                        "shares_source": "capital_over_nominal", "nominal_value": 0.5,
+                        "capital_value": n * 0.5, "available_at_estimated": False,
+                        "is_test_data": False,
+                    }
+                )  # fmt: skip
+    fund = pl.DataFrame(fund_rows, schema_overrides={"first_release_value": pl.Float64})
+    sh = pl.DataFrame(sh_rows, schema_overrides={"as_of_date": pl.Date})
+    comp = comp.with_columns(pl.col("company_id").is_in(list(financial_ids)).alias("is_financial"))
+    # --- puntos de verificación: cierres reales repartidos por empresas y fechas
+    pool = px.filter(pl.col("close_raw").is_not_null()).sort("company_id", "date")
+    pick = rng.choice(pool.height, size=min(n_points, pool.height), replace=False)
+    pts = pool[sorted(int(i) for i in pick)].select(
+        pl.lit("close_raw").alias("kind"), "company_id", "date", pl.col("close_raw").alias("value")
+    )
+    pts = pts.with_columns(
+        pl.lit(None, dtype=pl.Date).alias("date_value"),
+        pl.lit("boletín independiente").alias("source"),
+        pl.lit("ref-1").alias("source_ref"),
+        pl.lit("otra fuente").alias("source_independent_of"),
+    )
+    return {
+        "prices_daily": px,
+        "companies": comp,
+        "price_adjustment_events": events,
+        "fundamentals_reported": fund,
+        "shares_outstanding": sh,
+        "verification_points": pts,
+    }
+
+
+def val_package(
+    tmp: Path,
+    n_companies: int = 16,
+    years: float = 14.0,
+    n_exits: int = 3,
+    index_id: str = "fictx",
+    n_points: int = 40,
+    mutate: Any = None,
+    provenance: dict[str, Any] | None = None,
+    **kw: Any,
+) -> Path:
+    """Paquete P-VAL sintético y válido (``fictx``); ``mutate(tables)`` altera las tablas antes de
+    escribir (para provocar cada fallo)."""
+    import shutil
+
+    base = tmp.parent / (tmp.name + "_base")
+    long_package(
+        base, n_companies=n_companies, years=years, n_exits=n_exits, index_id=index_id,
+        is_test_data=False, **kw,
+    )  # fmt: skip
+    tables = val_tables(base, n_points=n_points)
+    shutil.rmtree(base)
+    if mutate is not None:
+        mutate(tables)
+    prov = {
+        "close_raw_origin_mix": "observed", "shares_origin": "capital_over_nominal",
+        "has_verified_close_raw": True, **(provenance or {}),
+    }  # fmt: skip
+    return long_package(
+        tmp, n_companies=n_companies, years=years, n_exits=n_exits, index_id=index_id,
+        is_test_data=False, profile="P-VAL", extra=tables,
+        provenance_extra=prov, **kw,
+    )  # fmt: skip

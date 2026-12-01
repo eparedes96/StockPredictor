@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import datetime as dt
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
 from stockpredictor.intake import ingest
 
 D = dt.date
+START = dt.date(2000, 1, 3)
 
 
 def manifest(profile: str = "P-TECH") -> dict:
@@ -102,3 +104,134 @@ def build(
     t.update(tables or {})
     ingest.write_package(tmp, manifest(profile), t, profile)
     return tmp
+
+
+def long_package(
+    tmp: Path,
+    n_companies: int = 12,
+    years: float = 26.0,
+    n_exits: int = 4,
+    exits_have_prices: bool = True,
+    start: dt.date = START,
+    seed: int = 7,
+    profile: str = "P-TECH",
+    extra: dict[str, pl.DataFrame] | None = None,
+    **manifest_over: object,
+) -> Path:
+    """Paquete largo y limpio (caminata aleatoria con volumen): base de los tests de veredicto."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    days = pl.date_range(start, start + dt.timedelta(days=round(365.25 * years)), "1d", eager=True)
+    days = days.filter(days.dt.weekday() <= 5)
+    ids = [f"es_{i:02d}" for i in range(n_companies)]
+    exit_ids = ids[:n_exits]
+    exit_day = start + dt.timedelta(days=round(365.25 * years * 0.5))
+    rows = []
+    for cid in ids:
+        dts = days
+        if cid in exit_ids and exits_have_prices:
+            dts = days.filter(days <= exit_day)
+        elif cid in exit_ids:
+            dts = days.filter(days <= exit_day).head(0)
+        if dts.len() == 0:
+            continue
+        p = 10.0 * np.exp(np.cumsum(rng.normal(0, 0.01, dts.len())))
+        rows.append(
+            pl.DataFrame(
+                {
+                    "company_id": cid,
+                    "date": dts,
+                    "adj_close": p,
+                    "close_split_adjusted": p * 1.1,
+                    "volume": rng.integers(1000, 5000, dts.len()),
+                    "close_raw": None,
+                    "open": p,
+                    "high": p * 1.2,
+                    "low": p * 0.8,
+                    "price_quality": "adj_only",
+                    "source": "manual",
+                    "snapshot_id": "t",
+                    "is_test_data": False,
+                },
+                schema_overrides={"close_raw": pl.Float64, "volume": pl.Int64},
+            )
+        )
+    prices_df = pl.concat(rows)
+    valid_to = [exit_day if c in exit_ids else None for c in ids]
+    mem = pl.DataFrame(
+        {
+            "company_id": ids, "index_id": "ibex35", "valid_from": start, "valid_to": valid_to,
+            "source": "manual", "announcement_date": None, "effective_date": None,
+            "is_reconstructed": None, "confidence": None,
+        },
+        schema_overrides={
+            "valid_to": pl.Date, "announcement_date": pl.Date, "effective_date": pl.Date,
+            "is_reconstructed": pl.Boolean, "confidence": pl.String,
+        },
+    )  # fmt: skip
+    comp = companies().head(0)
+    comp = pl.concat(
+        [
+            comp,
+            pl.DataFrame(
+                {"company_id": ids, "market_id": "XMAD", "currency": "EUR"}, schema_overrides={}
+            )
+            .with_columns(
+                [
+                    pl.lit(None, dtype=t).alias(c)
+                    for c, t in comp.schema.items()
+                    if c not in ("company_id", "market_id", "currency")
+                ]
+            )
+            .select(comp.columns),
+        ]
+    )
+    last = days[-1]
+    m: dict[str, Any] = {
+        **manifest(profile), "is_test_data": False, "as_of": str(last), **manifest_over,
+    }  # fmt: skip
+    m["provenance"] = {**m["provenance"], "membership_reconstructed": False}
+    tables = {
+        "index_membership": mem,
+        "companies": comp,
+        "prices_daily": prices_df,
+        **(extra or {}),
+    }
+    ingest.write_package(tmp, m, tables, profile)
+    return tmp
+
+
+def long_fundamentals(
+    n_companies: int = 40,
+    years: float = 26.0,
+    start: dt.date = START,
+    estimated: bool = False,
+    seed: int = 11,
+) -> pl.DataFrame:
+    """Cifras semestrales de ``revenue`` con retrasos variables (20 a 60 días)."""
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    ids = [f"es_{i:02d}" for i in range(n_companies)]
+    ends = []
+    y = start.year
+    limit = start + dt.timedelta(days=round(365.25 * years) - 70)  # caben los retrasos
+    while dt.date(y, 6, 30) < limit:
+        ends += [e for e in (dt.date(y, 6, 30), dt.date(y, 12, 31)) if e < limit]
+        y += 1
+    rows = []
+    for cid in ids:
+        for e in ends:
+            delay = int(rng.integers(20, 61))
+            av = e + dt.timedelta(days=delay)
+            rows.append(
+                fundamentals(
+                    company_id=cid,
+                    period_end=e,
+                    available_at=av,
+                    available_at_estimated=estimated,
+                    is_test_data=False,
+                )  # fmt: skip
+            )
+    return pl.concat(rows)

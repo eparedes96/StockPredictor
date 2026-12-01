@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 
 from stockpredictor.quality.input_spec import load_thresholds
 from stockpredictor.validation import checks_l1, checks_l2, checks_l3, checks_l4, package
 from stockpredictor.validation.findings import ERROR, Report
+from stockpredictor.validation.verdict import Verdict, build_verdict
 
 
 def validate_package(
@@ -36,3 +38,18 @@ def validate_package(
         report.extend(findings)
         report.metrics.update(metrics)
     return report
+
+
+def validate_and_judge(
+    package_dir: Path,
+    use: str = "train",
+    profile: str | None = None,
+    reference_date: dt.date | None = None,
+    run_probe: bool = True,
+) -> tuple[Report, Verdict]:
+    """L0 a L5: informe de hallazgos y veredicto por perfil y uso."""
+    manifest, tables, _as_of, prof, _l0 = package.load_package(package_dir, profile)
+    report = validate_package(package_dir, profile, run_probe)
+    th = load_thresholds()
+    verdict = build_verdict(report, tables, manifest, use, prof, th, reference_date)
+    return report, verdict

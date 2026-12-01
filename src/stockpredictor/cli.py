@@ -371,7 +371,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     vi.add_argument("--package", type=Path, required=True, help="salida de ingest-input")
     vi.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default=None)
-    vi.add_argument("--out", type=Path, help="carpeta donde escribir el informe")
+    vi.add_argument("--use", choices=["train", "infer"], default="train")
+    vi.add_argument(
+        "--reference-date", type=dt.date.fromisoformat, help="hoy (AAAA-MM-DD), para inferir"
+    )
+    vi.add_argument("--no-probe", action="store_true", help="omite la sonda de fuga (más rápido)")
+    vi.add_argument("--out", type=Path, help="carpeta donde escribir verdict.json y el informe")
 
     return parser
 
@@ -1248,16 +1253,20 @@ def _cmd_ingest_input(args: argparse.Namespace) -> int:
 
 
 def _cmd_validate_input(args: argparse.Namespace) -> int:
-    from stockpredictor.validation.runner import validate_package
+    from stockpredictor.validation import verdict as vd
+    from stockpredictor.validation.runner import validate_and_judge
 
     _setup_logging(None)
-    report = validate_package(args.package, args.profile)
-    text = "# Informe de validación\n\n" + report.render()
+    report, verdict = validate_and_judge(
+        args.package, args.use, args.profile, args.reference_date, not args.no_probe
+    )
+    text = vd.render_verdict(verdict) + "\n## Hallazgos\n\n" + report.render()
     if args.out is not None:
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "validation_report.md").write_text(text, encoding="utf8")
+        (args.out / "verdict.json").write_text(verdict.to_json(), encoding="utf8")
     print(text)
-    return 2 if report.errors else 0
+    return verdict.exit_code
 
 
 def main(argv: Sequence[str] | None = None) -> int:

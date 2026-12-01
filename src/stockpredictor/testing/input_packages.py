@@ -98,6 +98,37 @@ def fundamentals(**over: object) -> pl.DataFrame:
     return pl.DataFrame([base], schema_overrides={"first_release_value": pl.Float64})
 
 
+def shares_row(**over: object) -> pl.DataFrame:
+    """Una fila de ``shares_outstanding`` válida (ADR 0065); ``over`` sustituye campos."""
+    base: dict[str, Any] = {
+        "company_id": "es_a", "available_at": D(2024, 2, 20), "shares": 1_000_000.0,
+        "as_of_date": D(2023, 12, 31), "shares_source": "capital_over_nominal",
+        "nominal_value": 0.5, "capital_value": 500_000.0, "available_at_estimated": False,
+        "is_test_data": True,
+    }  # fmt: skip
+    base.update(over)
+    return pl.DataFrame(
+        [base],
+        schema_overrides={
+            "as_of_date": pl.Date, "shares_source": pl.String, "nominal_value": pl.Float64,
+            "capital_value": pl.Float64, "available_at_estimated": pl.Boolean,
+        },
+    )  # fmt: skip
+
+
+def verification_row(**over: object) -> pl.DataFrame:
+    """Una fila de ``verification_points`` válida; ``over`` sustituye campos."""
+    base: dict[str, Any] = {
+        "kind": "close_raw", "company_id": "es_a", "date": D(2024, 1, 3), "value": 11.0,
+        "date_value": None, "source": "hecho relevante", "source_ref": "CNMV 123",
+        "source_independent_of": "yahoo",
+    }  # fmt: skip
+    base.update(over)
+    return pl.DataFrame(
+        [base], schema_overrides={"date_value": pl.Date, "value": pl.Float64}
+    )  # fmt: skip
+
+
 def build(
     tmp: Path, tables: dict[str, pl.DataFrame] | None = None, profile: str = "P-TECH"
 ) -> Path:

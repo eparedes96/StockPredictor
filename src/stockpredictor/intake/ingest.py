@@ -362,6 +362,38 @@ def derive_test_flag(df: pl.DataFrame, manifest: dict[str, Any]) -> pl.DataFrame
     return df.with_columns(pl.lit(bool(manifest.get("is_test_data", False))).alias("is_test_data"))
 
 
+def derive_period_start(df: pl.DataFrame) -> pl.DataFrame:
+    """Completa ``period_start`` desde ``period_end`` y ``period_type`` y marca cuáles derivó.
+
+    ``half_year`` = 6 meses y ``year`` = 12, contados hasta ``period_end`` incluido: el día
+    siguiente al cierre menos 6 o 12 meses. Si se aporta, no se toca."""
+    if "period_start" not in df.columns:
+        df = df.with_columns(pl.lit(None, dtype=pl.Date).alias("period_start"))
+    nxt = pl.col("period_end") + pl.duration(days=1)
+    derived = (
+        pl.when(pl.col("period_type") == "half_year")
+        .then(nxt.dt.offset_by("-6mo"))
+        .when(pl.col("period_type") == "year")
+        .then(nxt.dt.offset_by("-12mo"))
+    )
+    missing = pl.col("period_start").is_null()
+    return df.with_columns(
+        pl.when(missing).then(derived).otherwise(pl.col("period_start")).alias("period_start"),
+        missing.alias("period_start_derived"),
+    )
+
+
+def complete_optional_columns(df: pl.DataFrame, table: str) -> pl.DataFrame:
+    """Añade, nulas y tipadas, las columnas no obligatorias que falten (paquetes de otra época)."""
+    spec = sp.TABLES[table]
+    add = [
+        pl.lit(None, dtype=c.dtype).alias(c.name)
+        for c in spec.columns
+        if c.name not in df.columns and c.level != sp.REQUIRED
+    ]
+    return df.with_columns(add) if add else df
+
+
 # ---------------------------------------------------------------- orquestación
 CANONICAL_EXTRA_KEYS = (
     "profile",
@@ -397,6 +429,9 @@ def write_package(
             df = derive_price_columns(df, manifest, tname)
         elif tname in ("index_membership", "fundamentals_reported"):
             df = derive_test_flag(df, manifest)
+        df = complete_optional_columns(df, tname)
+        if tname == "fundamentals_reported":
+            df = derive_period_start(df)
         df = df.sort([c for c in sp.TABLES[tname].key if c in df.columns])
         path = out_dir / f"{tname}.parquet"
         df.write_parquet(path, compression="zstd", statistics=False)

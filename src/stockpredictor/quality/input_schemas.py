@@ -43,6 +43,10 @@ AS_OF_COLUMNS: dict[str, tuple[str, ...]] = {
     "fx": ("date",),
 }
 
+# Duración habitual (días entre period_start y period_end) por tipo de periodo; fuera de ella
+# hay ejercicios irregulares reales, así que solo avisa. Se miden con la ``period_start`` aportada.
+PERIOD_DAYS: dict[str, tuple[int, int]] = {"half_year": (170, 195), "year": (355, 375)}
+
 _nn = pl.col
 
 
@@ -136,6 +140,12 @@ def _row_checks() -> dict[str, list[pa.Check]]:
                 _nn("available_at") >= _nn("period_end"), "available_at_not_before_period_end"
             ),
             _row_check(
+                pl.when(_nn("period_start").is_not_null())
+                .then(_nn("period_start") < _nn("period_end"))
+                .otherwise(True),
+                "period_start_before_period_end",
+            ),
+            _row_check(
                 pl.when(_nn("version") > 0)
                 .then(_nn("is_restated").fill_null(True))
                 .otherwise(True),
@@ -200,6 +210,24 @@ def warning_schema(table: str) -> pa.DataFrameSchema | None:
                 (_nn("adj_close") / _nn("close_split_adjusted")) >= 0.1, "adj_ratio_not_tiny"
             ),
             _row_check(_nn("date").dt.weekday() <= 5, "date_is_weekday"),
+        ]
+        return pa.DataFrameSchema(cols, checks=checks, strict=False, name=f"{table}_warnings")
+    if table == "fundamentals_reported":
+        spec = sp.TABLES[table]
+        cols = {c.name: pa.Column(c.dtype, nullable=True) for c in spec.columns}
+        days = (_nn("period_end") - _nn("period_start")).dt.total_days()
+        usual = (
+            pl.when(_nn("period_type") == "half_year")
+            .then(days.is_between(*PERIOD_DAYS["half_year"]))
+            .when(_nn("period_type") == "year")
+            .then(days.is_between(*PERIOD_DAYS["year"]))
+            .otherwise(True)
+        )
+        checks = [
+            _row_check(
+                pl.when(_nn("period_start_derived")).then(True).otherwise(usual),
+                "period_duration_usual",
+            )
         ]
         return pa.DataFrameSchema(cols, checks=checks, strict=False, name=f"{table}_warnings")
     if table == "companies":

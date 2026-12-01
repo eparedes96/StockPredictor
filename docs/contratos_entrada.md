@@ -47,6 +47,7 @@ Clave: `company_id`
 | `listing_date` | Date | recomendada | Primera sesión cotizada |
 | `delisting_date` | Date | recomendada | Última sesión cotizada; vacío si cotiza |
 | `delisting_reason` | String | recomendada | merger, bankruptcy, delisted u otro |
+| `is_financial` | Boolean | recomendada | Banca o seguros (sus cifras no son comparables); obligatoria si hay fundamentales |
 | `sector` | String | opcional | Sector vigente |
 | `sector_valid_from` | Date | opcional | Desde cuándo vale el sector |
 
@@ -106,6 +107,8 @@ Clave: `company_id, scope, period_end, concept, version`
 | `scope` | String | obligatoria | consolidated o individual No admite vacíos. |
 | `period_end` | Date | obligatoria | Cierre del periodo No admite vacíos. |
 | `period_type` | String | obligatoria | half_year o year No admite vacíos. |
+| `period_start` | Date | recomendada | Primer día del periodo; si falta, se deriva de period_end y period_type |
+| `period_start_derived` | Boolean | obligatoria | True si period_start la calculó el sistema *(la ingesta la completa si falta)* No admite vacíos. |
 | `concept` | String | obligatoria | Uno de los 11 conceptos canónicos No admite vacíos. |
 | `version` | Int64 | obligatoria | 0 = primera versión; 1.. = reexpresiones No admite vacíos. |
 | `value` | Float64 | obligatoria | Importe en la divisa; vacío si value_status no es ok |

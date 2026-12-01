@@ -110,6 +110,12 @@ TABLES: dict[str, TableSpec] = {
             _c("listing_date", pl.Date, RECOMMENDED, "Primera sesión cotizada"),
             _c("delisting_date", pl.Date, RECOMMENDED, "Última sesión cotizada; vacío si cotiza"),
             _c("delisting_reason", pl.String, RECOMMENDED, "merger, bankruptcy, delisted u otro"),
+            _c(
+                "is_financial",
+                pl.Boolean,
+                RECOMMENDED,
+                "Banca o seguros (sus cifras no son comparables); obligatoria si hay fundamentales",
+            ),
             _c("sector", pl.String, OPTIONAL, "Sector vigente"),
             _c("sector_valid_from", pl.Date, OPTIONAL, "Desde cuándo vale el sector"),
         ),
@@ -199,6 +205,20 @@ TABLES: dict[str, TableSpec] = {
             _c("scope", pl.String, REQUIRED, "consolidated o individual", nullable=False),
             _c("period_end", pl.Date, REQUIRED, "Cierre del periodo", nullable=False),
             _c("period_type", pl.String, REQUIRED, "half_year o year", nullable=False),
+            _c(
+                "period_start",
+                pl.Date,
+                RECOMMENDED,
+                "Primer día del periodo; si falta, se deriva de period_end y period_type",
+            ),
+            _c(
+                "period_start_derived",
+                pl.Boolean,
+                REQUIRED,
+                "True si period_start la calculó el sistema",
+                nullable=False,
+                derived=True,
+            ),
             _c("concept", pl.String, REQUIRED, "Uno de los 11 conceptos canónicos", nullable=False),
             _c(
                 "version",

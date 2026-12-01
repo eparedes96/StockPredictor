@@ -59,13 +59,14 @@ def companies() -> pl.DataFrame:
             "company_id": ["es_a", "es_b"], "market_id": ["XMAD", "XMAD"],
             "currency": ["EUR", "EUR"], "isin": [None, None], "name": [None, None],
             "listing_date": [None, None], "delisting_date": [None, None],
-            "delisting_reason": [None, None], "sector": [None, None],
+            "delisting_reason": [None, None], "is_financial": [False, False],
+            "sector": [None, None],
             "sector_valid_from": [None, None],
         },
         schema_overrides={
             "isin": pl.String, "name": pl.String, "listing_date": pl.Date,
             "delisting_date": pl.Date, "delisting_reason": pl.String, "sector": pl.String,
-            "sector_valid_from": pl.Date,
+            "is_financial": pl.Boolean, "sector_valid_from": pl.Date,
         },
     )  # fmt: skip
 
@@ -182,8 +183,9 @@ def long_package(
                 [
                     pl.lit(None, dtype=t).alias(c)
                     for c, t in comp.schema.items()
-                    if c not in ("company_id", "market_id", "currency")
+                    if c not in ("company_id", "market_id", "currency", "is_financial")
                 ]
+                + [pl.lit(False).alias("is_financial")]
             )
             .select(comp.columns),
         ]

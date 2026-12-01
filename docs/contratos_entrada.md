@@ -140,6 +140,20 @@ Clave: `index_id, date, return_type`
 | `level` | Float64 | obligatoria | Nivel No admite vacíos. |
 | `return_type` | String | obligatoria | price o total No admite vacíos. |
 
+## `verification_points` (opcional, desde P-TECH)
+Datos contrastados con una fuente independiente: cierres reales y fechas de publicación.
+
+Clave: `kind, company_id, date`
+
+| Columna | Tipo | Nivel | Descripción |
+|---|---|---|---|
+| `kind` | String | obligatoria | close_raw o available_at No admite vacíos. |
+| `company_id` | String | obligatoria | Identidad estable No admite vacíos. |
+| `date` | Date | obligatoria | Sesión (close_raw) o cierre del periodo (available_at) No admite vacíos. |
+| `value` | Float64 | obligatoria | Cierre real contrastado (solo close_raw) |
+| `date_value` | Date | obligatoria | Fecha de publicación contrastada (solo available_at) |
+| `source` | String | obligatoria | Fuente independiente usada No admite vacíos. |
+
 ## `fx` (opcional, desde P-TECH)
 Tipos de cambio, solo diagnóstico en EUR (ADR 0012).
 

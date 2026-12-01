@@ -269,6 +269,32 @@ TABLES: dict[str, TableSpec] = {
             _c("return_type", pl.String, REQUIRED, "price o total", nullable=False),
         ),
     ),
+    "verification_points": TableSpec(
+        "verification_points",
+        OPTIONAL,
+        "P-TECH",
+        ("kind", "company_id", "date"),
+        "Datos contrastados con una fuente independiente: cierres reales y fechas de publicación.",
+        (
+            _c("kind", pl.String, REQUIRED, "close_raw o available_at", nullable=False),
+            _c("company_id", pl.String, REQUIRED, "Identidad estable", nullable=False),
+            _c(
+                "date",
+                pl.Date,
+                REQUIRED,
+                "Sesión (close_raw) o cierre del periodo (available_at)",
+                nullable=False,
+            ),
+            _c("value", pl.Float64, REQUIRED, "Cierre real contrastado (solo close_raw)"),
+            _c(
+                "date_value",
+                pl.Date,
+                REQUIRED,
+                "Fecha de publicación contrastada (solo available_at)",
+            ),
+            _c("source", pl.String, REQUIRED, "Fuente independiente usada", nullable=False),
+        ),
+    ),
     "fx": TableSpec(
         "fx",
         OPTIONAL,

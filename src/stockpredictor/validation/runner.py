@@ -5,12 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from stockpredictor.quality.input_spec import load_thresholds
-from stockpredictor.validation import checks_l1, checks_l2, checks_l3, package
+from stockpredictor.validation import checks_l1, checks_l2, checks_l3, checks_l4, package
 from stockpredictor.validation.findings import ERROR, Report
 
 
-def validate_package(package_dir: Path, profile: str | None = None) -> Report:
-    """Ejecuta L0 a L2. Si L0 falla de forma que impide leer tablas, no sigue (no hay con qué)."""
+def validate_package(
+    package_dir: Path, profile: str | None = None, run_probe: bool = True
+) -> Report:
+    """Ejecuta L0 a L4. Si L0 falla de forma que impide leer tablas, no sigue (no hay con qué)."""
     manifest, tables, as_of, _prof, l0 = package.load_package(package_dir, profile)
     report = Report(findings=list(l0))
     if manifest is None or as_of is None or not tables:
@@ -26,7 +28,11 @@ def validate_package(package_dir: Path, profile: str | None = None) -> Report:
     needed = {"index_membership", "prices_daily"}
     blocking = {f.table for f in report.of(ERROR)}
     if needed <= set(ok_tables) and not (needed & blocking):
-        findings, metrics = checks_l3.check_coherence(ok_tables, manifest, load_thresholds())
+        th = load_thresholds()
+        findings, metrics = checks_l3.check_coherence(ok_tables, manifest, th)
+        report.extend(findings)
+        report.metrics.update(metrics)
+        findings, metrics = checks_l4.check_pit(ok_tables, manifest, th, run_probe)
         report.extend(findings)
         report.metrics.update(metrics)
     return report

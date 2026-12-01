@@ -39,3 +39,10 @@ thresholds:
   # --- Inferencia ---
   infer_max_age_days:                  {value: 7,    origin: proposed_signed}   # antiguedad maxima de data_as_of
   infer_min_history_sessions:          {value: 252,  origin: proposed_signed}   # ademas de la ventana mas larga de features
+  # --- Point-in-time y saltos (L4); provisionales, calibrables solo con datos previos al bloque reservado ---
+  jump_abs_log_return:                 {value: 0.5,  origin: proposed_signed}   # aviso por |ln ret| diario sin split
+  adj_ratio_step_tol:                  {value: 0.005, origin: proposed_signed}  # escalon adj_close/close sin evento
+  flat_run_sessions:                   {value: 20,   origin: proposed_signed}   # barras identicas seguidas
+  verification_close_rel_tol:          {value: 0.001, origin: proposed_signed}
+  constant_delay_min_filings:          {value: 8,    origin: proposed_signed}   # para sospechar retraso constante
+  max_delay_p95_days:                  {value: 200,  origin: proposed_signed}

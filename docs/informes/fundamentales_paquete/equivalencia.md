@@ -13,7 +13,7 @@ Fecha de la prueba: 2026-12-01. Prueba manual (no está en CI: usa datos reales 
 - Las 1.084 filas que el paquete no trae son de empresas que no están en el dataset, por eso no cambian la tabla.
 
 ## Qué no se probó
-- No se ha rerun `ablation-fundamentals` con el paquete: gastaría hashes del presupuesto pre-registrado (ADR 0051), y la tabla del dataset ya es idéntica, que es la única entrada que cambia. Si se quiere confirmar con las métricas, hay que decidirlo por separado.
+- No se ha reejecutado `ablation-fundamentals` con el paquete: gastaría hashes del presupuesto pre-registrado (ADR 0051), y la tabla del dataset ya es idéntica, que es la única entrada que cambia. Si se quiere confirmar con las métricas, hay que decidirlo por separado.
 - Solo IBEX 35; el Continuo (131 empresas, 2 con fundamentales) no se ha convertido.
 
 ## Cobertura en CI

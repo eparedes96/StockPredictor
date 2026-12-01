@@ -123,7 +123,14 @@ Lo marcado "no verificado" no se ha comprobado. Los datos de proveedores de abaj
 - **El interim derivado del paquete no conserva `issuer_code`, `taxonomy` ni `source_filing_id` de la CNMV** (se rellenan con `package` o una clave sintética). Los valores, versiones y fechas son idénticos (equivalencia comprobada en IBEX h90: `docs/informes/fundamentales_paquete/equivalencia.md`).
 - **Inferencia:** el veredicto de `infer` sigue devolviendo P-TECH y no evalúa frescura ni cobertura de fundamentales. Hoy `predict-baselines` solo usa técnicas, así que no bloquea; hay que ampliarlo antes de que un modelo con fundamentales prediga.
 - **`ablation-fundamentals` con el paquete no se ha reejecutado** (gastaría hashes pre-registrados); la tabla del dataset sí es idéntica a la del camino legado.
-- **P-VAL sigue sin consumirse:** sin acciones en circulación con fecha, las valoraciones continúan apagadas.
+- **P-VAL:** el sistema existe (ADR 0065) pero sin datos reales: ver «Valoraciones por paquete».
+
+## Valoraciones por paquete (ADR 0065)
+- **Sin datos reales:** el IBEX no tiene recuento de acciones ni `close_raw` verificado para las 35 vigentes; `close_raw` observado existe solo para 11 empresas ya salidas (Bolsamanía) y sin segunda fuente (0 pares con Yahoo). Pendiente de datos: tars de la CNMV, concepto `capital_issued`, tabla de nominales, reconstrucción y verificación de cierres. Las valoraciones siguen apagadas en los modelos reales.
+- **Acciones semestrales:** el recuento sale de informes semestrales; entre informes no se reflejan ampliaciones, scrip ni recompras (error de medición de varios puntos, más en ampliaciones). Acciones emitidas, sin neto de autocartera. Una sola clase de acciones por empresa.
+- **`close_raw` reconstruido** (`close_split_adjusted` × splits posteriores) vale lo que valga el calendario de splits; un split omitido corrompe el tramo anterior. Lleva `close_raw_origin = reconstructed`.
+- **Dividend yield:** usa el cierre y los dividendos de Yahoo en la misma base de splits; no recoge scrip si el proveedor no lo registra como dividendo. Sin dividendos en la ventana vale 0 (no distingue «no pagó» de «el proveedor no lo tiene»).
+- **La verificación mide una muestra** (≥ 30 puntos, ≥ 90 % de aciertos), no certifica toda la serie.
 
 ## Entorno
 - Las pruebas de librerías de contratos y calendarios se hicieron con Python 3.13 y polars 2.2.0; el proyecto fija 3.12. Repetir la prueba mínima con `uv.lock`.

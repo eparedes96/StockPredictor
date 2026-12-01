@@ -36,6 +36,17 @@ thresholds:
   accounting_identity_min_pass_share:  {value: 0.98, origin: proposed_signed}
   # --- Valoraciones (perfil P-VAL) ---
   min_verified_real_closes:            {value: 10,   origin: proposed_signed}   # ADR 0013
+  # ADR 0065 (2026-12-01): firmadas antes de usar ningun dato real y sin mirar metricas de modelo.
+  min_verification_sample:             {value: 30,   origin: proposed_signed}   # puntos comparables de close_raw
+  min_verification_hit_rate:           {value: 0.90, origin: proposed_signed}   # aciertos / comparables
+  verification_close_error_rel:        {value: 0.05, origin: proposed_signed}   # error por punto > 5 %
+  shares_jump_threshold:               {value: 0.10, origin: proposed_signed}   # |ln shares| entre dos filas sin split
+  shares_split_rel_tol:                {value: 0.03, origin: proposed_signed}   # shares tras split frente al ratio
+  shares_integer_rel_tol:              {value: 0.005, origin: proposed_signed}  # capital / nominal debe ser entero
+  mcap_published_warn_rel:             {value: 0.03, origin: proposed_signed}   # close_raw x shares frente a market_cap publicado
+  mcap_published_error_rel:            {value: 0.05, origin: proposed_signed}
+  max_shares_staleness_days:           {value: 400,  origin: proposed_signed}
+  min_member_date_shares_coverage:     {value: 0.70, origin: proposed_signed}
   # --- Inferencia ---
   infer_max_age_days:                  {value: 7,    origin: proposed_signed}   # antiguedad maxima de data_as_of
   infer_min_history_sessions:          {value: 252,  origin: proposed_signed}   # ademas de la ventana mas larga de features
@@ -43,6 +54,6 @@ thresholds:
   jump_abs_log_return:                 {value: 0.5,  origin: proposed_signed}   # aviso por |ln ret| diario sin split
   adj_ratio_step_tol:                  {value: 0.005, origin: proposed_signed}  # escalon adj_close/close sin evento
   flat_run_sessions:                   {value: 20,   origin: proposed_signed}   # barras identicas seguidas
-  verification_close_rel_tol:          {value: 0.001, origin: proposed_signed}
+  verification_close_rel_tol:          {value: 0.005, origin: proposed_signed}  # ADR 0065: sube de 0,001 (cierres de pocos centimos)
   constant_delay_min_filings:          {value: 8,    origin: proposed_signed}   # para sospechar retraso constante
   max_delay_p95_days:                  {value: 200,  origin: proposed_signed}

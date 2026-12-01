@@ -109,7 +109,9 @@ def read_manifest(input_dir: Path) -> tuple[dict[str, Any] | None, list[Issue]]:
             )
         )
     prov: dict[str, Any] = m["provenance"] if isinstance(m.get("provenance"), dict) else {}
-    for key in sp.PROVENANCE_REQUIRED:
+    profile = str(m.get("profile") or m.get("profile_requested") or "")
+    required = sp.PROVENANCE_REQUIRED + (sp.PROVENANCE_VAL_REQUIRED if profile == "P-VAL" else ())
+    for key in required:
         v = prov.get(key)
         if v is None or (isinstance(v, str) and v.startswith(PLACEHOLDER)):
             issues.append(
@@ -427,7 +429,7 @@ def write_package(
     for tname, df in sorted(tables.items()):
         if tname == "prices_daily" and "price_quality" not in df.columns:
             df = derive_price_columns(df, manifest, tname)
-        elif tname in ("index_membership", "fundamentals_reported"):
+        elif tname in ("index_membership", "fundamentals_reported", "shares_outstanding"):
             df = derive_test_flag(df, manifest)
         df = complete_optional_columns(df, tname)
         if tname == "fundamentals_reported":

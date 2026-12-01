@@ -237,6 +237,9 @@ TABLES: dict[str, TableSpec] = {
             ),
             _c("first_release_value", pl.Float64, RECOMMENDED, "Valor de la primera versión"),
             _c("is_restated", pl.Boolean, RECOMMENDED, "La cifra es una reexpresión"),
+            _c(
+                "is_test_data", pl.Boolean, REQUIRED, "Dato de prueba", nullable=False, derived=True
+            ),
         ),
     ),
     "shares_outstanding": TableSpec(

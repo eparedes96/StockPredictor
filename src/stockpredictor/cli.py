@@ -428,6 +428,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=REPO_ROOT / "data" / "interim" / "prices",
         help="raíz de interim",
     )
+    ip_.add_argument(
+        "--fundamentals-out",
+        type=Path,
+        default=REPO_ROOT / "data" / "interim" / "fundamentals",
+        help="raíz del interim de fundamentales (solo si el paquete trae fundamentals_reported)",
+    )
 
     ii = sub.add_parser(
         "ingest-input",
@@ -1389,10 +1395,18 @@ def _cmd_import_package(args: argparse.Namespace) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     try:
         out = fp.import_package(args.package, args.out)
+        fund_out = None
+        if (args.package / "fundamentals_reported.parquet").exists():
+            from stockpredictor.interim import fundamentals_from_package as ffp
+
+            args.fundamentals_out.mkdir(parents=True, exist_ok=True)
+            fund_out = ffp.import_fundamentals(args.package, args.fundamentals_out)
     except fp.PackageImportError as e:
         log.error("%s", e)
         return 2
     print(f"interim en {out}")
+    if fund_out is not None:
+        print(f"interim de fundamentales en {fund_out}")
     return 0
 
 

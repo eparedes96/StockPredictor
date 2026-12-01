@@ -330,3 +330,66 @@ def test_manual_package_reaches_train_eval(tmp_path: Path) -> None:
     assert rc == 0
     runs_json = list((tmp_path / "exp").rglob("run.json"))
     assert runs_json and json.loads(runs_json[0].read_text())["meta"]["input_gate"]["status"]
+
+
+def _fund_rows(ids: list[str], years: range) -> pl.DataFrame:
+    rows = []
+    for cid in ids:
+        for y in years:
+            for ptype, pend, av in (
+                ("half_year", dt.date(y, 6, 30), dt.date(y, 8, 20)),
+                ("year", dt.date(y, 12, 31), dt.date(y + 1, 3, 1)),
+            ):
+                for concept, val in (("revenue", 100.0), ("net_income", 10.0)):
+                    rows.append(
+                        {
+                            "company_id": cid, "scope": "consolidated", "period_end": pend,
+                            "period_type": ptype, "concept": concept, "version": 0,
+                            "value": val + y % 7, "value_status": "ok", "currency": "EUR",
+                            "available_at": av, "available_at_estimated": False,
+                            "first_release_value": None, "is_restated": False,
+                            "is_test_data": False,
+                        }
+                    )  # fmt: skip
+    return pl.DataFrame(rows, schema_overrides={"first_release_value": pl.Float64})
+
+
+def test_fundamentals_package_reaches_dataset_table_through_gate(tmp_path: Path) -> None:
+    """F-5: paquete P-FUND → veredicto → import-package → build-dataset con la tabla de
+    fundamentales y su compuerta; con un veredicto sin P-FUND o sin el vínculo, se rechaza."""
+    from stockpredictor.interim import from_package as fp
+
+    ids = [f"es_{i:02d}" for i in range(16)]
+    pkg = long_package(
+        tmp_path / "pkg", n_companies=16, years=14.0, n_exits=3, index_id="fictx",
+        is_test_data=False, profile="P-FUND",
+        extra={"fundamentals_reported": _fund_rows(ids, range(2000, 2013))},
+    )  # type: ignore[arg-type]  # fmt: skip
+    _rep, v = validate_and_judge(pkg, "train", "P-FUND", run_probe=False)
+    assert v.status != "NO_APTO" and v.profile_achieved in ("P-FUND", "P-VAL"), v.blocking
+    verdict = tmp_path / "verdict.json"
+    verdict.write_text(v.to_json(), encoding="utf8")
+    interim = fp.import_package(pkg, tmp_path / "interim")
+    from stockpredictor.interim import fundamentals_from_package as ffp
+
+    fund = ffp.import_fundamentals(pkg, tmp_path / "fund")
+    fm = json.loads((fund / "manifest.json").read_text())
+    assert (
+        fm["source_package_hash"] == json.loads((pkg / "manifest.json").read_text())["package_hash"]
+    )
+    ds_root, runs = tmp_path / "datasets", tmp_path / "runs"
+    base = [
+        "build-dataset", "--interim-dir", str(interim), "--horizon", "90",
+        "--verdict", str(verdict), "--package", str(pkg),
+        "--out-dir", str(ds_root), "--runs-dir", str(runs),
+    ]  # fmt: skip
+    # un interim de fundamentales de otro paquete no pasa la puerta
+    _edit(fund / "manifest.json", source_package_hash="otro")
+    assert main([*base, "--fundamentals-dir", str(fund)]) == 2
+    _edit(fund / "manifest.json", source_package_hash=fm["source_package_hash"])
+    assert main([*base, "--fundamentals-dir", str(fund)]) == 0
+    (ds,) = (ds_root / "fictx" / "h90").glob("*/manifest.json")
+    dm = json.loads(ds.read_text())
+    assert dm["fundamentals"]["gate"]["mode"] == "verdict"
+    assert dm["fundamentals"]["gate"]["package_hash"] == fm["source_package_hash"]
+    assert dm["fundamentals"]["rows"] > 0

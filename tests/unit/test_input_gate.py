@@ -185,6 +185,74 @@ def test_export_legacy_package_roundtrip_passes_gate(tmp_path: Path) -> None:
         gt.check_gate(out / "verdict.json", "train", interim_hash="otro")
 
 
+def test_export_drops_events_after_last_price_date(tmp_path: Path) -> None:
+    """Un evento con fecha ex posterior a la última barra no rompe el paquete (as_of = datos)."""
+    interim, ref, cfg, _tables = _legacy_inputs(tmp_path)
+    ev = pl.read_parquet(interim / "price_adjustment_events.parquet")
+    last = pl.read_parquet(interim / "prices_daily.parquet")["date"].max()
+    future = (
+        ev.filter(pl.col("event_kind") == "dividend")
+        .head(1)
+        .with_columns(date=pl.lit(last + dt.timedelta(days=3)))
+    )
+    pl.concat([ev, future]).write_parquet(interim / "price_adjustment_events.parquet")
+    out = tmp_path / "out"
+    convert_legacy.export_legacy_package(interim, ref, cfg, out)
+    m = json.loads((out / "manifest.json").read_text())
+    assert m["as_of"] == str(last) and m["provenance"]["events_after_as_of_dropped"] == 1
+    rep, v = validate_and_judge(out, "train", run_probe=False)
+    assert not rep.errors, rep.render()
+    assert v.status in ("APTO", "APTO_CON_ETIQUETA")
+
+
+def _legacy_fundamentals(tmp: Path, company_ids: list[str]) -> Path:
+    """Interim de fundamentales mínimo con el formato del legado (issuer_code, taxonomy...)."""
+    rows = []
+    for cid in company_ids:
+        for v, av in ((0, dt.date(2010, 8, 20)), (1, dt.date(2011, 3, 1))):
+            rows.append(
+                {
+                    "company_id": cid, "issuer_code": "X#GE", "scope": "consolidated",
+                    "period_start": dt.date(2010, 1, 1), "period_end": dt.date(2010, 6, 30),
+                    "period_type": "half_year", "fiscal_year": 2010, "concept": "revenue",
+                    "version": v, "value": 100.0 + v, "value_status": "ok", "currency": "EUR",
+                    "available_at": av, "available_at_estimated": False,
+                    "available_at_source": "cnmv_detail", "source_filing_id": f"{cid}{v}",
+                    "taxonomy": "ipp-gen-2008-01-01", "is_restated": v > 0,
+                    "first_release_value": 100.0, "is_test_data": False,
+                }
+            )  # fmt: skip
+    d = tmp / "fund"
+    d.mkdir()
+    pl.DataFrame(rows).write_parquet(d / "fundamentals_reported.parquet")
+    (d / "manifest.json").write_text(
+        json.dumps({"interim_hash": "fund0001", "inputs": {"snapshot": "2026-11-30"}}),
+        encoding="utf8",
+    )
+    return d
+
+
+def test_export_with_fundamentals_gives_p_fund_package(tmp_path: Path) -> None:
+    interim, ref, cfg, _tables = _legacy_inputs(tmp_path)
+    fund = _legacy_fundamentals(tmp_path, ["es_00", "es_01", "es_unknown"])
+    out = tmp_path / "out"
+    res = convert_legacy.export_legacy_package(interim, ref, cfg, out, fundamentals_dir=fund)
+    m = json.loads((out / "manifest.json").read_text())
+    assert m["source_fundamentals_interim_hash"] == "fund0001" and res["package_hash"]
+    f = pl.read_parquet(out / "fundamentals_reported.parquet")
+    assert set(f["company_id"]) == {"es_00", "es_01"}  # solo empresas de `companies`
+    assert f["period_start_derived"].to_list() == [False] * f.height  # la real, no derivada
+    assert sorted(f["version"].unique()) == [0, 1] and f["available_at"].min() == dt.date(
+        2010, 8, 20
+    )
+    comp = pl.read_parquet(out / "companies.parquet")
+    flags = dict(zip(comp["company_id"], comp["is_financial"], strict=True))
+    assert flags["es_00"] is False and flags.get("es_02") is None  # sin cifras: no se afirma
+    rep, v = validate_and_judge(out, "train", "P-FUND", run_probe=False)
+    assert not rep.errors, rep.render()
+    assert v.profiles["P-FUND"] in ("OK", "NO_APTO")  # aptitud real depende de la cobertura
+
+
 # ---- VI-8: paquete manual → interim → dataset → entrenamiento, sin extractores (ADR 0063)
 def _fict_package(tmp: Path, **kw: object) -> tuple[Path, Path]:
     pkg = long_package(
@@ -262,3 +330,66 @@ def test_manual_package_reaches_train_eval(tmp_path: Path) -> None:
     assert rc == 0
     runs_json = list((tmp_path / "exp").rglob("run.json"))
     assert runs_json and json.loads(runs_json[0].read_text())["meta"]["input_gate"]["status"]
+
+
+def _fund_rows(ids: list[str], years: range) -> pl.DataFrame:
+    rows = []
+    for cid in ids:
+        for y in years:
+            for ptype, pend, av in (
+                ("half_year", dt.date(y, 6, 30), dt.date(y, 8, 20)),
+                ("year", dt.date(y, 12, 31), dt.date(y + 1, 3, 1)),
+            ):
+                for concept, val in (("revenue", 100.0), ("net_income", 10.0)):
+                    rows.append(
+                        {
+                            "company_id": cid, "scope": "consolidated", "period_end": pend,
+                            "period_type": ptype, "concept": concept, "version": 0,
+                            "value": val + y % 7, "value_status": "ok", "currency": "EUR",
+                            "available_at": av, "available_at_estimated": False,
+                            "first_release_value": None, "is_restated": False,
+                            "is_test_data": False,
+                        }
+                    )  # fmt: skip
+    return pl.DataFrame(rows, schema_overrides={"first_release_value": pl.Float64})
+
+
+def test_fundamentals_package_reaches_dataset_table_through_gate(tmp_path: Path) -> None:
+    """F-5: paquete P-FUND → veredicto → import-package → build-dataset con la tabla de
+    fundamentales y su compuerta; con un veredicto sin P-FUND o sin el vínculo, se rechaza."""
+    from stockpredictor.interim import from_package as fp
+
+    ids = [f"es_{i:02d}" for i in range(16)]
+    pkg = long_package(
+        tmp_path / "pkg", n_companies=16, years=14.0, n_exits=3, index_id="fictx",
+        is_test_data=False, profile="P-FUND",
+        extra={"fundamentals_reported": _fund_rows(ids, range(2000, 2013))},
+    )  # type: ignore[arg-type]  # fmt: skip
+    _rep, v = validate_and_judge(pkg, "train", "P-FUND", run_probe=False)
+    assert v.status != "NO_APTO" and v.profile_achieved in ("P-FUND", "P-VAL"), v.blocking
+    verdict = tmp_path / "verdict.json"
+    verdict.write_text(v.to_json(), encoding="utf8")
+    interim = fp.import_package(pkg, tmp_path / "interim")
+    from stockpredictor.interim import fundamentals_from_package as ffp
+
+    fund = ffp.import_fundamentals(pkg, tmp_path / "fund")
+    fm = json.loads((fund / "manifest.json").read_text())
+    assert (
+        fm["source_package_hash"] == json.loads((pkg / "manifest.json").read_text())["package_hash"]
+    )
+    ds_root, runs = tmp_path / "datasets", tmp_path / "runs"
+    base = [
+        "build-dataset", "--interim-dir", str(interim), "--horizon", "90",
+        "--verdict", str(verdict), "--package", str(pkg),
+        "--out-dir", str(ds_root), "--runs-dir", str(runs),
+    ]  # fmt: skip
+    # un interim de fundamentales de otro paquete no pasa la puerta
+    _edit(fund / "manifest.json", source_package_hash="otro")
+    assert main([*base, "--fundamentals-dir", str(fund)]) == 2
+    _edit(fund / "manifest.json", source_package_hash=fm["source_package_hash"])
+    assert main([*base, "--fundamentals-dir", str(fund)]) == 0
+    (ds,) = (ds_root / "fictx" / "h90").glob("*/manifest.json")
+    dm = json.loads(ds.read_text())
+    assert dm["fundamentals"]["gate"]["mode"] == "verdict"
+    assert dm["fundamentals"]["gate"]["package_hash"] == fm["source_package_hash"]
+    assert dm["fundamentals"]["rows"] > 0

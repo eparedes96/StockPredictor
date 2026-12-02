@@ -106,6 +106,14 @@ def manifest_template(profile: str) -> dict[str, Any]:
             "membership_reconstructed": "REEMPLAZAR: true si la composición se reconstruyó después",
             "available_at_origin": "REEMPLAZAR: source (fecha real), estimated o mixed",
             "has_verified_close_raw": "REEMPLAZAR: true solo si close_raw es real y verificado",
+            **(
+                {
+                    "close_raw_origin_mix": "REEMPLAZAR: observed, reconstructed, both o none",
+                    "shares_origin": "REEMPLAZAR: capital_over_nominal, manual, filing_cover...",
+                }
+                if profile == "P-VAL"
+                else {}
+            ),
         },
     }
 

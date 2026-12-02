@@ -1,0 +1,39 @@
+# Valoraciones por paquete (ADR 0065). Sistema construido; apagado en los modelos reales.
+# Cambiar un valor firmado exige ADR nuevo. Las tolerancias de validacion estan en
+# configs/input_profiles.yaml (un test comprueba que las cantidades compartidas coinciden).
+version: "1"
+status: signed
+signed_on: "2026-12-01"
+signed_by_adr: "0065"
+# Ningun candidato pre-registrado (configs/preregistered.yaml) usa estas features. Usarlas en un
+# modelo exige ADR, presupuesto de hashes (ADR 0050/0051) y datos reales con P-VAL alcanzado.
+models_enabled: false
+
+features:
+  log_market_cap:     {formula: "ln(close_raw_t * acciones_vigentes_t)", financial: true}
+  price_to_book:      {formula: "market_cap / patrimonio_t0", financial: true}
+  price_to_sales:     {formula: "market_cap / ingresos_ttm", financial: false}   # banca y seguros: not_applicable
+  price_to_earnings:  {formula: "market_cap / resultado_neto_ttm", financial: true}
+  dividend_yield:     {formula: "suma de dividendos con ex-fecha en (t-365, t] / close_split_adjusted_t", financial: true}
+
+null_policy:
+  denominator_non_positive: nan_plus_indicator   # nunca inf (CLAUDE.md seccion 4); el indicador es <f>_status
+dividend:
+  window_days: 365
+  # close_split_adjusted y amount comparten base de splits: el factor de splits se cancela, asi que
+  # el cociente coincide con el de Close real sin ajustar (lectura de la regla 4, ADR 0065).
+shares:
+  max_staleness_days: 400          # igual que max_shares_staleness_days de input_profiles.yaml
+  split_adjustment: only_splits_with_ex_date_le_t   # nunca con splits posteriores a t (anti look-ahead)
+  base: shares_as_of_date_split_base
+close_raw:
+  reconstruction: close_split_adjusted_times_later_split_ratios   # solo si se pide; origen "reconstructed"
+verification:
+  # Muestra estratificada de cierres a contrastar con una fuente independiente (herramienta
+  # verify-closes). El tamano y la tasa minima estan en input_profiles.yaml.
+  epochs: [2006, 2010, 2015, 2021]   # anos de inicio de cada epoca; la ultima llega hasta as_of
+  min_companies: 10
+  min_financial: 3
+  min_split_after: 3                 # puntos anteriores a un split de la empresa
+  min_exited: 3                      # empresas que ya no estan en el indice
+  max_candidates_per_company_epoch: 5

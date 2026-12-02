@@ -220,6 +220,13 @@ def build_parser() -> argparse.ArgumentParser:
         "fundamentales (rango por fecha, estados; FS-6, ADR 0058). No cambia dataset_hash.",
     )
     bd.add_argument(
+        "--valuation-dir",
+        type=Path,
+        help="data/interim/valuation/<hash>: añade al dataset la tabla de valoraciones (market "
+        "cap, P/B, P/S, P/E y dividend yield; rango por fecha y estados; ADR 0065). Exige "
+        "--fundamentals-dir y un veredicto P-VAL. No cambia dataset_hash.",
+    )
+    bd.add_argument(
         "--verdict",
         type=Path,
         help="verdict.json de `validate-input --out` (uso train); junto a él debe estar el paquete "
@@ -286,6 +293,11 @@ def build_parser() -> argparse.ArgumentParser:
     ab.add_argument("--experiments-dir", type=Path, default=REPO_ROOT / "experiments")
     ab.add_argument("--datasets-dir", type=Path, default=REPO_ROOT / "data" / "datasets")
     ab.add_argument("--out-dir", type=Path, default=REPO_ROOT / "docs" / "informes" / "fs5")
+    ab.add_argument(
+        "--legacy-no-gate",
+        action="store_true",
+        help="acepta un dataset de fundamentales sin veredicto (datos anteriores al contrato)",
+    )
     hc = sub.add_parser(
         "report-horizon-curve",
         help="MH-4: ridge_price y baselines en h30, h90, h182 y h365 con corrección por familia "
@@ -408,6 +420,13 @@ def build_parser() -> argparse.ArgumentParser:
     el.add_argument("--out", type=Path, required=True)
     el.add_argument("--index", default="ibex35")
     el.add_argument("--profile", choices=["P-TECH", "P-FUND", "P-VAL"], default="P-TECH")
+    el.add_argument(
+        "--fundamentals-dir",
+        type=Path,
+        default=None,
+        help="data/interim/fundamentals/<hash>: añade fundamentals_reported e is_financial "
+        "(perfil P-FUND; ADR 0064)",
+    )
 
     ip_ = sub.add_parser(
         "import-package",
@@ -420,6 +439,24 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=REPO_ROOT / "data" / "interim" / "prices",
         help="raíz de interim",
+    )
+    ip_.add_argument(
+        "--valuation-out",
+        type=Path,
+        default=REPO_ROOT / "data" / "interim" / "valuation",
+        help="raíz del interim de valoraciones (solo si el paquete trae shares_outstanding)",
+    )
+    ip_.add_argument(
+        "--reconstruct-close-raw",
+        action="store_true",
+        help="reconstruye close_raw donde falta (close_split_adjusted × splits posteriores) y lo "
+        "marca `reconstructed` (ADR 0065)",
+    )
+    ip_.add_argument(
+        "--fundamentals-out",
+        type=Path,
+        default=REPO_ROOT / "data" / "interim" / "fundamentals",
+        help="raíz del interim de fundamentales (solo si el paquete trae fundamentals_reported)",
     )
 
     ii = sub.add_parser(
@@ -443,6 +480,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     vi.add_argument("--no-probe", action="store_true", help="omite la sonda de fuga (más rápido)")
     vi.add_argument("--out", type=Path, help="carpeta donde escribir verdict.json y el informe")
+
+    ds_ = sub.add_parser(
+        "derive-shares",
+        help="Deriva shares_outstanding = capital escriturado ÷ valor nominal vigente "
+        "(ADR 0065) y lo escribe con el formato del contrato de entrada.",
+    )
+    ds_.add_argument("--capital", type=Path, required=True, help="CSV o Parquet del capital")
+    ds_.add_argument("--nominal", type=Path, required=True, help="CSV o Parquet del nominal")
+    ds_.add_argument("--out", type=Path, required=True, help="carpeta de salida")
+    ds_.add_argument("--format", choices=["csv", "parquet"], default="csv")
+
+    vc = sub.add_parser(
+        "verify-closes",
+        help="Genera la muestra estratificada de cierres reales a contrastar con una fuente "
+        "independiente y calcula la tasa de aciertos de los puntos ya contrastados (ADR 0065).",
+    )
+    vc.add_argument("--package", type=Path, required=True, help="salida de ingest-input")
+    vc.add_argument("--out", type=Path, required=True, help="carpeta de salida")
+    vc.add_argument(
+        "--points",
+        type=Path,
+        default=None,
+        help="CSV o Parquet con los puntos ya contrastados (kind, company_id, date, value, "
+        "source, source_ref, source_independent_of); sin él se genera la muestra",
+    )
+    vc.add_argument(
+        "--n", type=int, default=None, help="tamaño de la muestra (por defecto, el mínimo)"
+    )
+    vc.add_argument("--seed", type=int, default=0)
 
     return parser
 
@@ -973,6 +1039,29 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
     if gate is None:
         return 2
     extra_meta: dict[str, object] = {"input_gate": gate.to_dict()}
+    fund_gate: dict[str, object] | None = None
+    if args.fundamentals_dir is not None:
+        from stockpredictor.validation import gate as gt
+
+        fman = json.loads((args.fundamentals_dir / "manifest.json").read_text(encoding="utf8"))
+        try:
+            fund_gate = gt.check_fundamentals_gate(gate, fman)
+        except gt.GateError as e:
+            log.error("COMPUERTA: %s", e)
+            return 2
+    val_gate: dict[str, object] | None = None
+    if args.valuation_dir is not None:
+        from stockpredictor.validation import gate as gt
+
+        if args.fundamentals_dir is None:
+            log.error("--valuation-dir exige --fundamentals-dir (P/B, P/S y P/E usan cifras TTM)")
+            return 2
+        vman = json.loads((args.valuation_dir / "manifest.json").read_text(encoding="utf8"))
+        try:
+            val_gate = gt.check_valuation_gate(gate, vman)
+        except gt.GateError as e:
+            log.error("COMPUERTA: %s", e)
+            return 2
     if args.universe == "continuo":
         from stockpredictor.transform.panel import sessions_table
         from stockpredictor.universe import continuo as co
@@ -1053,6 +1142,7 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
             out,
             table,
             {
+                "gate": fund_gate,
                 "fundamentals_interim_hash": fm["interim_hash"],
                 "fundamentals_code_version": fm.get("code_version"),
                 "fundamentals_reported_sha256": fm["outputs"]["fundamentals_reported.parquet"][
@@ -1061,6 +1151,29 @@ def _cmd_build_dataset(args: argparse.Namespace) -> int:
             },
         )
         log.info("fundamentales añadidos: %d filas", table.height)
+        if args.valuation_dir is not None:
+            from stockpredictor.dataset import valuation as dva
+            from stockpredictor.interim import valuation_from_package as vfp
+            from stockpredictor.transform import valuation as tv
+
+            v_shares, v_close, vm = vfp.read_interim(args.valuation_dir)
+            vtable = dva.build_table(
+                df, reported, v_shares, v_close, px, events, cal,
+                fu_interim.load_financial_entities(), fu.load_params(), tv.load_params(), min_el,
+            )  # fmt: skip
+            dva.write_table(
+                out,
+                vtable,
+                {
+                    "gate": val_gate,
+                    "valuation_interim_hash": vm["interim_hash"],
+                    "valuation_adapter_version": vm.get("adapter_version"),
+                    "reconstruct_close_raw": vm.get("reconstruct_close_raw"),
+                    "provenance": vm.get("provenance"),
+                    "valuation_sha256": {n: v["sha256"] for n, v in vm["outputs"].items()},
+                },
+            )
+            log.info("valoraciones añadidas: %d filas", vtable.height)
     by_year.write_csv(out / "filas_por_anio.csv")
     run_dir = args.runs_dir / f"{dt.datetime.now(dt.UTC):%Y-%m-%d}_cv5_h{args.horizon}_{out.name}"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -1125,6 +1238,7 @@ def _cmd_ablation_fundamentals(args: argparse.Namespace) -> int:
             runs[h] = fs5.run_horizon(
                 ds_dir, args.interim_dir, args.experiments_dir, h, universe=args.universe,
                 n_perm=args.permutations, n_boot=args.bootstrap,
+                legacy_no_gate=args.legacy_no_gate,
             )  # fmt: skip
             log.info("h%d: run en %s", h, runs[h])
     except (tr.TrialBudgetExceeded, tr.InputMismatch, fs5.AblationError) as e:
@@ -1382,10 +1496,28 @@ def _cmd_import_package(args: argparse.Namespace) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     try:
         out = fp.import_package(args.package, args.out)
+        fund_out = None
+        if (args.package / "fundamentals_reported.parquet").exists():
+            from stockpredictor.interim import fundamentals_from_package as ffp
+
+            args.fundamentals_out.mkdir(parents=True, exist_ok=True)
+            fund_out = ffp.import_fundamentals(args.package, args.fundamentals_out)
+        val_out = None
+        if (args.package / "shares_outstanding.parquet").exists():
+            from stockpredictor.interim import valuation_from_package as vfp
+
+            args.valuation_out.mkdir(parents=True, exist_ok=True)
+            val_out = vfp.import_valuation(
+                args.package, args.valuation_out, args.reconstruct_close_raw
+            )
     except fp.PackageImportError as e:
         log.error("%s", e)
         return 2
     print(f"interim en {out}")
+    if fund_out is not None:
+        print(f"interim de fundamentales en {fund_out}")
+    if val_out is not None:
+        print(f"interim de valoraciones en {val_out}")
     return 0
 
 
@@ -1400,6 +1532,7 @@ def _cmd_export_legacy_package(args: argparse.Namespace) -> int:
         args.out,
         args.index,
         args.profile,
+        args.fundamentals_dir,
     )
     print(f"paquete en {args.out}; package_hash {res['package_hash']}")
     print(f"deriva del interim {res['source_interim_hash']}")
@@ -1423,8 +1556,101 @@ def _cmd_validate_input(args: argparse.Namespace) -> int:
     return verdict.exit_code
 
 
+def _read_table_file(path: Path, dates: tuple[str, ...]) -> Any:
+    import polars as pl
+
+    if path.suffix == ".parquet":
+        return pl.read_parquet(path)
+    return pl.read_csv(path, schema_overrides=dict.fromkeys(dates, pl.Date))
+
+
+def _cmd_derive_shares(args: argparse.Namespace) -> int:
+    import json
+
+    from stockpredictor.intake import derive_shares as dsh
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    try:
+        capital = _read_table_file(args.capital, ("as_of_date", "available_at"))
+        nominal = _read_table_file(args.nominal, ("valid_from",))
+        ok, rejected, summary = dsh.derive_shares(capital, nominal)
+    except (ValueError, OSError) as e:
+        log.error("%s", e)
+        return 2
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.format == "parquet":
+        ok.write_parquet(args.out / "shares_outstanding.parquet")
+    else:
+        ok.write_csv(args.out / "shares_outstanding.csv")
+    rejected.write_csv(args.out / "shares_rejected.csv")
+    (args.out / "derive_shares_summary.json").write_text(
+        json.dumps(summary, indent=2, default=str), encoding="utf8"
+    )
+    print(json.dumps(summary, indent=2, default=str))
+    return 0 if rejected.height == 0 else 1
+
+
+def _cmd_verify_closes(args: argparse.Namespace) -> int:
+    import json
+
+    import polars as pl
+
+    from stockpredictor.quality.input_spec import load_thresholds
+    from stockpredictor.transform import valuation as tv
+    from stockpredictor.validation import package as pk
+    from stockpredictor.validation import verify_closes as vc
+
+    _setup_logging(None)
+    log = logging.getLogger("stockpredictor.cli")
+    manifest, tables, _as_of, _prof, l0 = pk.load_package(args.package)
+    errors = [f.render() for f in l0 if f.severity == "error"]
+    if manifest is None or errors or "prices_daily" not in tables:
+        log.error("paquete inválido (L0): %s", "; ".join(errors or ["sin manifiesto"]))
+        return 2
+    th = load_thresholds()
+    args.out.mkdir(parents=True, exist_ok=True)
+    if args.points is None:
+        cfg = tv.load_config()["verification"]
+        n = args.n or int(th["min_verification_sample"])
+        sample, cov = vc.build_sample(tables, n, args.seed, cfg)
+        sample.write_csv(args.out / "verification_sample.csv")
+        (args.out / "sample_coverage.json").write_text(
+            json.dumps(cov, indent=2, default=str), encoding="utf8"
+        )
+        print(f"muestra de {sample.height} puntos en {args.out / 'verification_sample.csv'}")
+        for u in cov["unmet"]:
+            print(f"AVISO: {u}")
+        print("Rellena `value`, `source`, `source_ref` y `source_independent_of` con una fuente")
+        print("independiente y vuelve a ejecutar con --points.")
+        return 0 if not cov["unmet"] else 1
+    if args.points.suffix == ".parquet":
+        points = pl.read_parquet(args.points)
+    else:
+        points = pl.read_csv(
+            args.points,
+            schema_overrides={
+                "date": pl.Date, "value": pl.Float64, "source": pl.String,
+                "source_ref": pl.String, "source_independent_of": pl.String,
+            },
+        )  # fmt: skip
+    provider = ((manifest.get("tables") or {}).get("prices_daily") or {}).get("provider")
+    rep = vc.hit_report(points, tables, th, str(provider) if provider else None)
+    (args.out / "verification_report.json").write_text(
+        json.dumps(rep, indent=2, default=str), encoding="utf8"
+    )
+    text = vc.render_report(rep)
+    (args.out / "verification_report.md").write_text(text, encoding="utf8")
+    print(text)
+    return 0 if rep["meets_all"] else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "verify-closes":
+        return _cmd_verify_closes(args)
+    if args.command == "derive-shares":
+        return _cmd_derive_shares(args)
     if args.command == "import-package":
         return _cmd_import_package(args)
     if args.command == "export-legacy-package":

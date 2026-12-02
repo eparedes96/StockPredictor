@@ -110,6 +110,12 @@ TABLES: dict[str, TableSpec] = {
             _c("listing_date", pl.Date, RECOMMENDED, "Primera sesión cotizada"),
             _c("delisting_date", pl.Date, RECOMMENDED, "Última sesión cotizada; vacío si cotiza"),
             _c("delisting_reason", pl.String, RECOMMENDED, "merger, bankruptcy, delisted u otro"),
+            _c(
+                "is_financial",
+                pl.Boolean,
+                RECOMMENDED,
+                "Banca o seguros (sus cifras no son comparables); obligatoria si hay fundamentales",
+            ),
             _c("sector", pl.String, OPTIONAL, "Sector vigente"),
             _c("sector_valid_from", pl.Date, OPTIONAL, "Desde cuándo vale el sector"),
         ),
@@ -149,6 +155,13 @@ TABLES: dict[str, TableSpec] = {
             ),
             _c("volume", pl.Int64, REQUIRED, "Volumen en títulos"),
             _c("close_raw", pl.Float64, RECOMMENDED, "Cierre real sin ajustar y verificado"),
+            _c(
+                "close_raw_origin",
+                pl.String,
+                OPTIONAL,
+                "observed (la fuente da el cierre real) o reconstructed (cierre ajustado por "
+                "splits × splits posteriores); obligatoria si hay close_raw en P-VAL",
+            ),
             _c("open", pl.Float64, RECOMMENDED, "Apertura"),
             _c("high", pl.Float64, RECOMMENDED, "Máximo"),
             _c("low", pl.Float64, RECOMMENDED, "Mínimo"),
@@ -185,7 +198,13 @@ TABLES: dict[str, TableSpec] = {
             _c("date", pl.Date, REQUIRED, "Fecha ex", nullable=False),
             _c("event_kind", pl.String, REQUIRED, "split o dividend", nullable=False),
             _c("ratio", pl.Float64, RECOMMENDED, "Factor del split (nuevas por antigua)"),
-            _c("amount", pl.Float64, RECOMMENDED, "Importe del dividendo por acción"),
+            _c(
+                "amount",
+                pl.Float64,
+                RECOMMENDED,
+                "Importe del dividendo por acción, en la misma base de splits que "
+                "close_split_adjusted",
+            ),
         ),
     ),
     "fundamentals_reported": TableSpec(
@@ -199,6 +218,20 @@ TABLES: dict[str, TableSpec] = {
             _c("scope", pl.String, REQUIRED, "consolidated o individual", nullable=False),
             _c("period_end", pl.Date, REQUIRED, "Cierre del periodo", nullable=False),
             _c("period_type", pl.String, REQUIRED, "half_year o year", nullable=False),
+            _c(
+                "period_start",
+                pl.Date,
+                RECOMMENDED,
+                "Primer día del periodo; si falta, se deriva de period_end y period_type",
+            ),
+            _c(
+                "period_start_derived",
+                pl.Boolean,
+                REQUIRED,
+                "True si period_start la calculó el sistema",
+                nullable=False,
+                derived=True,
+            ),
             _c("concept", pl.String, REQUIRED, "Uno de los 11 conceptos canónicos", nullable=False),
             _c(
                 "version",
@@ -247,13 +280,44 @@ TABLES: dict[str, TableSpec] = {
         OPTIONAL,
         "P-VAL",
         ("company_id", "available_at"),
-        "Acciones en circulación con su fecha de disponibilidad; solo para valoraciones y tamaño.",
+        "Acciones emitidas con su fecha de disponibilidad; solo para valoraciones y tamaño "
+        "(ADR 0065).",
         (
             _c("company_id", pl.String, REQUIRED, "Identidad estable", nullable=False),
             _c(
                 "available_at", pl.Date, REQUIRED, "Desde cuándo se conoce la cifra", nullable=False
             ),
-            _c("shares", pl.Float64, REQUIRED, "Acciones en circulación", nullable=False),
+            _c(
+                "shares",
+                pl.Float64,
+                REQUIRED,
+                "Acciones emitidas en la base de splits de as_of_date (no ajustadas a hoy)",
+                nullable=False,
+            ),
+            _c(
+                "as_of_date",
+                pl.Date,
+                RECOMMENDED,
+                "Fecha a la que se refiere la cifra (p. ej. period_end); ≤ available_at. "
+                "Si falta se usa available_at",
+            ),
+            _c(
+                "shares_source",
+                pl.String,
+                RECOMMENDED,
+                "capital_over_nominal, filing_cover, company_ir, corporate_action o third_party",
+            ),
+            _c("nominal_value", pl.Float64, RECOMMENDED, "Valor nominal usado (capital ÷ nominal)"),
+            _c("capital_value", pl.Float64, RECOMMENDED, "Capital escriturado (capital ÷ nominal)"),
+            _c(
+                "available_at_estimated",
+                pl.Boolean,
+                RECOMMENDED,
+                "True si available_at no es la fecha real de publicación",
+            ),
+            _c(
+                "is_test_data", pl.Boolean, REQUIRED, "Dato de prueba", nullable=False, derived=True
+            ),
         ),
     ),
     "index_level": TableSpec(
@@ -276,7 +340,13 @@ TABLES: dict[str, TableSpec] = {
         ("kind", "company_id", "date"),
         "Datos contrastados con una fuente independiente: cierres reales y fechas de publicación.",
         (
-            _c("kind", pl.String, REQUIRED, "close_raw o available_at", nullable=False),
+            _c(
+                "kind",
+                pl.String,
+                REQUIRED,
+                "close_raw, available_at, shares o market_cap",
+                nullable=False,
+            ),
             _c("company_id", pl.String, REQUIRED, "Identidad estable", nullable=False),
             _c(
                 "date",
@@ -285,7 +355,12 @@ TABLES: dict[str, TableSpec] = {
                 "Sesión (close_raw) o cierre del periodo (available_at)",
                 nullable=False,
             ),
-            _c("value", pl.Float64, REQUIRED, "Cierre real contrastado (solo close_raw)"),
+            _c(
+                "value",
+                pl.Float64,
+                REQUIRED,
+                "Valor contrastado (cierre real, acciones o capitalización; no en available_at)",
+            ),
             _c(
                 "date_value",
                 pl.Date,
@@ -293,6 +368,18 @@ TABLES: dict[str, TableSpec] = {
                 "Fecha de publicación contrastada (solo available_at)",
             ),
             _c("source", pl.String, REQUIRED, "Fuente independiente usada", nullable=False),
+            _c(
+                "source_ref",
+                pl.String,
+                RECOMMENDED,
+                "URL o referencia del documento; obligatoria en shares y market_cap",
+            ),
+            _c(
+                "source_independent_of",
+                pl.String,
+                RECOMMENDED,
+                "Fuente del paquete de la que el punto es independiente (p. ej. yahoo)",
+            ),
         ),
     ),
     "fx": TableSpec(
@@ -320,6 +407,7 @@ PROFILE_TABLES: dict[str, tuple[str, ...]] = {
         "prices_daily",
         "fundamentals_reported",
         "shares_outstanding",
+        "verification_points",
     ),
 }
 
@@ -335,6 +423,9 @@ MANIFEST_REQUIRED = (
     "tables",
 )
 PROVENANCE_REQUIRED = ("membership_reconstructed", "available_at_origin", "has_verified_close_raw")
+# Declaraciones adicionales del perfil P-VAL (ADR 0065).
+PROVENANCE_VAL_REQUIRED = ("close_raw_origin_mix", "shares_origin")
+CLOSE_RAW_ORIGINS = ("observed", "reconstructed", "both", "none")
 
 
 def load_thresholds(config_dir: Path = CONFIG_DIR) -> dict[str, Any]:

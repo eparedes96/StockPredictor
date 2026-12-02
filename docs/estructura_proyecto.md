@@ -40,7 +40,7 @@ stockpredictor/
 │   │   ├── cnmv.py              # Fundamentales IBEX (F1), ESEF/XBRL y PDF
 │   │   └── cache.py             # Evita descargas repetidas, registra proveedor y fecha
 │   ├── interim/                 # raw -> interim: todas las versiones con available_at (bitemporal) (vacío)
-│   ├── intake/                  # Paquete de entrada (ADR 0062): plantillas, ingesta CSV/Parquet y conversión de interim legado ; el adaptador paquete → interim (`import-package`) vive en `interim/from_package.py`
+│   ├── intake/                  # Paquete de entrada (ADR 0062): plantillas, ingesta CSV/Parquet y conversión de interim legado ; el adaptador paquete → interim (`import-package`) vive en `interim/from_package.py` (precios), `interim/fundamentals_from_package.py` y `interim/valuation_from_package.py` (valoraciones, ADR 0065); `intake/derive_shares.py` deriva acciones = capital ÷ nominal (`derive-shares`)
 │   ├── validation/              # Validación L0-L5 del paquete, veredicto por uso y compuerta (`gate.py`) de build-dataset/train-eval/predict-baselines
 │   ├── quality/                 # Contratos y control de calidad de datos (no confundir con validación de modelos)
 │   │   ├── schemas.py           # Esquemas por tabla (pandera sobre polars) con schema_version; incluye panel, features y predicciones

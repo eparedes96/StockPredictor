@@ -10,7 +10,7 @@ El sistema **no extrae datos**: recibe un paquete por mercado, lo valida y solo 
 |---|---|---|
 | P-TECH | modelos técnicos y baselines transversales | index_membership, companies, prices_daily |
 | P-FUND | features de fundamentales | index_membership, companies, prices_daily, fundamentals_reported |
-| P-VAL | valoraciones (market cap, P/E, P/B…) | index_membership, companies, prices_daily, fundamentals_reported, shares_outstanding |
+| P-VAL | valoraciones (market cap, P/E, P/B…) | index_membership, companies, prices_daily, fundamentals_reported, shares_outstanding, verification_points |
 
 Los perfiles son acumulativos. Hoy nadie cumple P-VAL: las valoraciones siguen apagadas (ADR 0013).
 
@@ -47,6 +47,7 @@ Clave: `company_id`
 | `listing_date` | Date | recomendada | Primera sesión cotizada |
 | `delisting_date` | Date | recomendada | Última sesión cotizada; vacío si cotiza |
 | `delisting_reason` | String | recomendada | merger, bankruptcy, delisted u otro |
+| `is_financial` | Boolean | recomendada | Banca o seguros (sus cifras no son comparables); obligatoria si hay fundamentales |
 | `sector` | String | opcional | Sector vigente |
 | `sector_valid_from` | Date | opcional | Desde cuándo vale el sector |
 
@@ -74,6 +75,7 @@ Clave: `company_id, date`
 | `close_split_adjusted` | Float64 | obligatoria | Cierre ajustado solo por splits; vacío si no hay |
 | `volume` | Int64 | obligatoria | Volumen en títulos |
 | `close_raw` | Float64 | recomendada | Cierre real sin ajustar y verificado |
+| `close_raw_origin` | String | opcional | observed (la fuente da el cierre real) o reconstructed (cierre ajustado por splits × splits posteriores); obligatoria si hay close_raw en P-VAL |
 | `open` | Float64 | recomendada | Apertura |
 | `high` | Float64 | recomendada | Máximo |
 | `low` | Float64 | recomendada | Mínimo |
@@ -93,7 +95,7 @@ Clave: `company_id, date, event_kind`
 | `date` | Date | obligatoria | Fecha ex No admite vacíos. |
 | `event_kind` | String | obligatoria | split o dividend No admite vacíos. |
 | `ratio` | Float64 | recomendada | Factor del split (nuevas por antigua) |
-| `amount` | Float64 | recomendada | Importe del dividendo por acción |
+| `amount` | Float64 | recomendada | Importe del dividendo por acción, en la misma base de splits que close_split_adjusted |
 
 ## `fundamentals_reported` (obligatoria, desde P-FUND)
 Cifras por empresa, periodo, concepto y versión, con su fecha de publicación.
@@ -106,6 +108,8 @@ Clave: `company_id, scope, period_end, concept, version`
 | `scope` | String | obligatoria | consolidated o individual No admite vacíos. |
 | `period_end` | Date | obligatoria | Cierre del periodo No admite vacíos. |
 | `period_type` | String | obligatoria | half_year o year No admite vacíos. |
+| `period_start` | Date | recomendada | Primer día del periodo; si falta, se deriva de period_end y period_type |
+| `period_start_derived` | Boolean | obligatoria | True si period_start la calculó el sistema *(la ingesta la completa si falta)* No admite vacíos. |
 | `concept` | String | obligatoria | Uno de los 11 conceptos canónicos No admite vacíos. |
 | `version` | Int64 | obligatoria | 0 = primera versión; 1.. = reexpresiones No admite vacíos. |
 | `value` | Float64 | obligatoria | Importe en la divisa; vacío si value_status no es ok |
@@ -118,7 +122,7 @@ Clave: `company_id, scope, period_end, concept, version`
 | `is_test_data` | Boolean | obligatoria | Dato de prueba *(la ingesta la completa si falta)* No admite vacíos. |
 
 ## `shares_outstanding` (opcional, desde P-VAL)
-Acciones en circulación con su fecha de disponibilidad; solo para valoraciones y tamaño.
+Acciones emitidas con su fecha de disponibilidad; solo para valoraciones y tamaño (ADR 0065).
 
 Clave: `company_id, available_at`
 
@@ -126,7 +130,13 @@ Clave: `company_id, available_at`
 |---|---|---|---|
 | `company_id` | String | obligatoria | Identidad estable No admite vacíos. |
 | `available_at` | Date | obligatoria | Desde cuándo se conoce la cifra No admite vacíos. |
-| `shares` | Float64 | obligatoria | Acciones en circulación No admite vacíos. |
+| `shares` | Float64 | obligatoria | Acciones emitidas en la base de splits de as_of_date (no ajustadas a hoy) No admite vacíos. |
+| `as_of_date` | Date | recomendada | Fecha a la que se refiere la cifra (p. ej. period_end); ≤ available_at. Si falta se usa available_at |
+| `shares_source` | String | recomendada | capital_over_nominal, filing_cover, company_ir, corporate_action o third_party |
+| `nominal_value` | Float64 | recomendada | Valor nominal usado (capital ÷ nominal) |
+| `capital_value` | Float64 | recomendada | Capital escriturado (capital ÷ nominal) |
+| `available_at_estimated` | Boolean | recomendada | True si available_at no es la fecha real de publicación |
+| `is_test_data` | Boolean | obligatoria | Dato de prueba *(la ingesta la completa si falta)* No admite vacíos. |
 
 ## `index_level` (opcional, desde P-TECH)
 Nivel del índice, solo diagnóstico y benchmark (no entra en el modelo).
@@ -147,12 +157,14 @@ Clave: `kind, company_id, date`
 
 | Columna | Tipo | Nivel | Descripción |
 |---|---|---|---|
-| `kind` | String | obligatoria | close_raw o available_at No admite vacíos. |
+| `kind` | String | obligatoria | close_raw, available_at, shares o market_cap No admite vacíos. |
 | `company_id` | String | obligatoria | Identidad estable No admite vacíos. |
 | `date` | Date | obligatoria | Sesión (close_raw) o cierre del periodo (available_at) No admite vacíos. |
-| `value` | Float64 | obligatoria | Cierre real contrastado (solo close_raw) |
+| `value` | Float64 | obligatoria | Valor contrastado (cierre real, acciones o capitalización; no en available_at) |
 | `date_value` | Date | obligatoria | Fecha de publicación contrastada (solo available_at) |
 | `source` | String | obligatoria | Fuente independiente usada No admite vacíos. |
+| `source_ref` | String | recomendada | URL o referencia del documento; obligatoria en shares y market_cap |
+| `source_independent_of` | String | recomendada | Fuente del paquete de la que el punto es independiente (p. ej. yahoo) |
 
 ## `fx` (opcional, desde P-TECH)
 Tipos de cambio, solo diagnóstico en EUR (ADR 0012).

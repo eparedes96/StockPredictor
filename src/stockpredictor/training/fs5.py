@@ -134,6 +134,7 @@ def run_horizon(
     dataset_dir: Path, interim_dir: Path, experiments_dir: Path, horizon: int,
     universe: str = "ibex35", n_perm: int = 1000, n_boot: int = 2000,
     seed: int = significance.DEFAULT_SEED, config_dir: Path = CONFIG_DIR, now: dt.date | None = None,
+    legacy_no_gate: bool = False,
 ) -> Path:  # fmt: skip
     """Un horizonte: tres candidatos, contrastes, costes y diagnóstico de imputación."""
     block = load_phase2(config_dir)
@@ -145,6 +146,12 @@ def run_horizon(
     if inputs.manifest["horizon_days"] != horizon:
         raise tr.InputMismatch("el dataset no es del horizonte pedido")
     ftab, fmeta = dfu.read_table(dataset_dir)
+    fgate = fmeta.get("gate")
+    if not legacy_no_gate and (fgate is None or fgate.get("mode") != "verdict"):
+        raise AblationError(
+            "la tabla de fundamentales del dataset no tiene veredicto de entrada (gate): "
+            "reconstrúyelo con `build-dataset --verdict` o usa --legacy-no-gate explícito"
+        )
     keys = list(dfu.KEYS)
     df = inputs.df.join(ftab, on=keys, how="left", validate="1:1")
     if df["is_financial"].null_count():

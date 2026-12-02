@@ -140,9 +140,19 @@ def load_package(
                 "El manifiesto se ha editado a mano: vuelve a ingerir.",
             )
         )
-    for key in sp.PROVENANCE_REQUIRED:
+    required = sp.PROVENANCE_REQUIRED + (sp.PROVENANCE_VAL_REQUIRED if prof == "P-VAL" else ())
+    for key in required:
         if not isinstance(m.get("provenance"), dict) or m["provenance"].get(key) is None:
             findings.append(
                 _f("PKG_PROVENANCE", ERROR, f"falta la declaración de procedencia `{key}`")
             )
+    origin = (m.get("provenance") or {}).get("close_raw_origin_mix")
+    if origin is not None and origin not in sp.CLOSE_RAW_ORIGINS:
+        findings.append(
+            _f(
+                "PKG_PROVENANCE",
+                ERROR,
+                f"close_raw_origin_mix {origin!r} no es uno de {sp.CLOSE_RAW_ORIGINS}",
+            )
+        )
     return m, tables, as_of, prof, findings

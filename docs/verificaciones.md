@@ -43,7 +43,7 @@ Resultado de V1 a V6 del plan (`planes/fase2_senal/plan.md`, sección 6). FS-0 n
 | V1 | ¿Q1/Q3 en el IPP antes de 2021? | **pendiente (FS-1)** | Requiere descargar. Solo se confirma que `cnmv.es/ipps/default.aspx` responde HTTP 200 desde el cloud (2026-11-30). |
 | V2 | Reexpresiones y versión original en el IPP | **pendiente (FS-1)** | Requiere descargar. Hasta entonces rige la regla 2 y se anota en `limitaciones.md` si solo hay la última versión. |
 | V3 | 10 cierres reales de Bolsamanía contra una fuente independiente | **pendiente (FS-4 o antes)** | Mantiene apagadas las valoraciones (regla 4, ADR 0013). |
-| V4 | Acciones en circulación (portada del semestral) para el IBEX | **pendiente (FS-1/FS-2)** | Mantiene apagadas las valoraciones. |
+| V4 | Acciones en circulación (portada del semestral) para el IBEX | **parcial (2026-12-01)** | El XBRL del IPP no trae recuento de acciones (taxonomías `ipp_ge` 2016 y 2019 y dos instancias reales); sí capital escriturado (`I0161`/`I1161`) y EPS (`I0290`/`I1290`). Vía propuesta: capital ÷ nominal (ADR 0065). Taxonomía 2008 y cobertura en los 1.745 informes sin comprobar. Sigue apagado: faltan datos. |
 | V5 | ¿El código de permutación admite varios horizontes? | **resuelta: no** | `evaluation/permutation.py::permutation_test` recibe un `horizon_days` y una señal; baraja cada fecha de forma independiente y devuelve p-valores por horizonte. No hay contraste conjunto. MH-4 debe añadir una permutación compartida entre horizontes o usar Holm (ADR 0050). |
 | V6 | Hashes del corte vertical en el PC y en Windows | **pendiente (MH-1)** | Requiere el PC de Enrique; MH-1 lo necesita para comparar antes y después de sacar 90 y 365 del código. |
 

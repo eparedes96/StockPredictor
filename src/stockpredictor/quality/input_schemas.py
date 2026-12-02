@@ -28,7 +28,16 @@ from stockpredictor.quality.schemas import (
 CONFIDENCE = ("high", "medium", "low")
 EVENT_KINDS_INPUT = ("split", "dividend")
 RETURN_TYPES = ("price", "total")
-VERIFICATION_KINDS = ("close_raw", "available_at")
+VERIFICATION_KINDS = ("close_raw", "available_at", "shares", "market_cap")
+VALUE_KINDS = ("close_raw", "shares", "market_cap")
+CLOSE_ORIGINS = ("observed", "reconstructed")
+SHARES_SOURCES = (
+    "capital_over_nominal",
+    "filing_cover",
+    "company_ir",
+    "corporate_action",
+    "third_party",
+)
 CURRENCY_RE = r"^[A-Z]{3}$"
 ISIN_RE = r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
 PAIR_RE = r"^[A-Z]{6}$"
@@ -38,10 +47,14 @@ AS_OF_COLUMNS: dict[str, tuple[str, ...]] = {
     "prices_daily": ("date",),
     "price_adjustment_events": ("date",),
     "fundamentals_reported": ("available_at",),
-    "shares_outstanding": ("available_at",),
+    "shares_outstanding": ("available_at", "as_of_date"),
     "index_level": ("date",),
     "fx": ("date",),
 }
+
+# Duración habitual (días entre period_start y period_end) por tipo de periodo; fuera de ella
+# hay ejercicios irregulares reales, así que solo avisa. Se miden con la ``period_start`` aportada.
+PERIOD_DAYS: dict[str, tuple[int, int]] = {"half_year": (170, 195), "year": (355, 375)}
 
 _nn = pl.col
 
@@ -58,6 +71,7 @@ def _column_checks() -> dict[str, dict[str, list[pa.Check]]]:
             "adj_close": [pos],
             "close_split_adjusted": [pos],
             "close_raw": [pos],
+            "close_raw_origin": [pa.Check.isin(CLOSE_ORIGINS)],
             "open": [pos],
             "high": [pos],
             "low": [pos],
@@ -73,7 +87,12 @@ def _column_checks() -> dict[str, dict[str, list[pa.Check]]]:
             "value_status": [pa.Check.isin(VALUE_STATUSES)],
             "currency": [pa.Check.str_matches(CURRENCY_RE)],
         },
-        "shares_outstanding": {"shares": [pos]},
+        "shares_outstanding": {
+            "shares": [pos],
+            "nominal_value": [pos],
+            "capital_value": [pos],
+            "shares_source": [pa.Check.isin(SHARES_SOURCES)],
+        },
         "index_level": {"level": [pos], "return_type": [pa.Check.isin(RETURN_TYPES)]},
         "fx": {"pair": [pa.Check.str_matches(PAIR_RE)], "rate": [pos]},
         "calendar": {},
@@ -102,6 +121,12 @@ def _row_checks() -> dict[str, list[pa.Check]]:
             _row_check(
                 _nn("adj_close") <= _nn("close_split_adjusted") * (1 + ADJ_ABOVE_CLOSE_TOL),
                 "adj_close_not_above_close",
+            ),
+            _row_check(
+                pl.when(_nn("close_raw_origin").is_not_null())
+                .then(_nn("close_raw").is_not_null())
+                .otherwise(True),
+                "close_raw_origin_requires_close_raw",
             ),
             _row_check(
                 pl.when(_nn("price_quality") == "raw_verified")
@@ -136,6 +161,12 @@ def _row_checks() -> dict[str, list[pa.Check]]:
                 _nn("available_at") >= _nn("period_end"), "available_at_not_before_period_end"
             ),
             _row_check(
+                pl.when(_nn("period_start").is_not_null())
+                .then(_nn("period_start") < _nn("period_end"))
+                .otherwise(True),
+                "period_start_before_period_end",
+            ),
+            _row_check(
                 pl.when(_nn("version") > 0)
                 .then(_nn("is_restated").fill_null(True))
                 .otherwise(True),
@@ -144,16 +175,36 @@ def _row_checks() -> dict[str, list[pa.Check]]:
         ],
         "verification_points": [
             _row_check(
-                pl.when(_nn("kind") == "close_raw")
+                pl.when(_nn("kind").is_in(list(VALUE_KINDS)))
                 .then(_nn("value").is_not_null())
                 .otherwise(True),
-                "close_raw_point_has_value",
+                "value_point_has_value",
+            ),
+            _row_check(
+                pl.when(_nn("kind").is_in(["shares", "market_cap"]))
+                .then(_nn("source_ref").is_not_null())
+                .otherwise(True),
+                "shares_or_market_cap_point_has_source_ref",
             ),
             _row_check(
                 pl.when(_nn("kind") == "available_at")
                 .then(_nn("date_value").is_not_null())
                 .otherwise(True),
                 "available_at_point_has_date_value",
+            ),
+        ],
+        "shares_outstanding": [
+            _row_check(
+                pl.when(_nn("as_of_date").is_not_null())
+                .then(_nn("as_of_date") <= _nn("available_at"))
+                .otherwise(True),
+                "as_of_date_not_after_available_at",
+            ),
+            _row_check(
+                pl.when(_nn("shares_source") == "capital_over_nominal")
+                .then(_nn("nominal_value").is_not_null() & _nn("capital_value").is_not_null())
+                .otherwise(True),
+                "capital_over_nominal_has_inputs",
             ),
         ],
         "index_membership": [
@@ -200,6 +251,24 @@ def warning_schema(table: str) -> pa.DataFrameSchema | None:
                 (_nn("adj_close") / _nn("close_split_adjusted")) >= 0.1, "adj_ratio_not_tiny"
             ),
             _row_check(_nn("date").dt.weekday() <= 5, "date_is_weekday"),
+        ]
+        return pa.DataFrameSchema(cols, checks=checks, strict=False, name=f"{table}_warnings")
+    if table == "fundamentals_reported":
+        spec = sp.TABLES[table]
+        cols = {c.name: pa.Column(c.dtype, nullable=True) for c in spec.columns}
+        days = (_nn("period_end") - _nn("period_start")).dt.total_days()
+        usual = (
+            pl.when(_nn("period_type") == "half_year")
+            .then(days.is_between(*PERIOD_DAYS["half_year"]))
+            .when(_nn("period_type") == "year")
+            .then(days.is_between(*PERIOD_DAYS["year"]))
+            .otherwise(True)
+        )
+        checks = [
+            _row_check(
+                pl.when(_nn("period_start_derived")).then(True).otherwise(usual),
+                "period_duration_usual",
+            )
         ]
         return pa.DataFrameSchema(cols, checks=checks, strict=False, name=f"{table}_warnings")
     if table == "companies":

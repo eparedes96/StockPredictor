@@ -10,7 +10,7 @@ prices:
 fundamentals_es: {provider: cnmv, periodicity: semiannual}
 fundamentals_us: {provider: sec_edgar}   # el contacto del User-Agent va en .env, nunca en el repositorio
 fx: {provider: ecb}              # hora oficial de publicacion sin verificar
-macro: {providers: [fred_alfred, ecb, eurostat, ine], own_snapshots_from: null}  # fecha de inicio de la instantanea propia: fijar al guardar la primera
+macro: {providers: [fred_alfred, ecb, eurostat, ine], own_snapshots_from: 2026-12-02}  # primera instantanea propia (tools/macro_download; raw en datos/raw/macro/2026-12-02)
 # Yahoo chart (ADR 0033). Los valores por defecto del codigo coinciden; la CLI los acepta como opciones.
 yahoo_chart:
   min_interval_seconds: 2.0     # prueba de P1.2: ~40 peticiones a ~2 s sin 429 desde el equipo de Enrique
